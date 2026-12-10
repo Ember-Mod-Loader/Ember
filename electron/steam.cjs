@@ -13,6 +13,8 @@ const SUPPORTED_GAMES = Object.freeze({
   repo: Object.freeze({ id: 'repo', name: 'R.E.P.O.', steamId: '3241660', executable: 'REPO.exe', dataDirectory: 'REPO_Data' }),
   peak: Object.freeze({ id: 'peak', name: 'PEAK', steamId: '3527290', executable: 'PEAK.exe', dataDirectory: 'PEAK_Data' }),
   mimesis: Object.freeze({ id: 'mimesis', name: 'MIMESIS', steamId: '2827200', executable: 'MIMESIS.exe', dataDirectory: 'MIMESIS_Data' }),
+  'content-warning': Object.freeze({ id: 'content-warning', name: 'Content Warning', steamId: '2881650', executable: 'Content Warning.exe', dataDirectory: 'Content Warning_Data' }),
+  'moon-sweepers': Object.freeze({ id: 'moon-sweepers', name: 'Moon Sweepers', steamId: '5335510', executable: 'MoonSweepers.exe', dataDirectory: 'MoonSweepers_Data' }),
 });
 
 function supportedGame(gameId) {
@@ -575,6 +577,13 @@ function createSteamAdapter({ gameId = 'lethal-company', findRoots = steamRoots,
 
   const adapter = { findGame, getLaunchStatus, prepareDoorstop, removeManagedDoorstop, launchGame, assertGameClosed: assertClosed,
     getRunningStatus, isGameRunning: async () => (await getRunningStatus()).running };
+  if (gameId === 'moon-sweepers') adapter.launchInstalledGame = ({ gameDir, mode }) => exclusive(async () => {
+    if (mode !== 'modded' && mode !== 'vanilla') throw new Error('Choose a modded or vanilla launch.');
+    const status = await getLaunchStatus(gameDir);
+    await assertClosed();
+    await startSteam(status.steamExe, ['-applaunch', game.steamId, '--doorstop-enabled', mode === 'modded' ? 'true' : 'false']);
+    return { mode, gameDir: status.gameDir };
+  });
   if (gameId === 'lethal-company') Object.assign(adapter, {
     findLethalCompany: findGame, launchLethalCompany: launchGame, assertLethalCompanyClosed: assertClosed,
   });

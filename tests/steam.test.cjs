@@ -12,7 +12,7 @@ const INI = 'doorstop_config.ini';
 const PROXY = 'winhttp.dll';
 
 test('client update process guard blocks each supported Steam game by exact case-insensitive image name', async () => {
-  for (const [image, game] of [['Lethal Company.exe', 'Lethal Company'], ['REPO.exe', 'R.E.P.O.'], ['PEAK.exe', 'PEAK'], ['MIMESIS.exe', 'MIMESIS']]) {
+  for (const { executable: image, name: game } of Object.values(SUPPORTED_GAMES)) {
     const guard = createSupportedGameGuard({ platform: 'win32', run: async (executable, args, options) => {
       assert.match(executable, /tasklist\.exe$/);
       assert.deepEqual(args, ['/FO', 'CSV', '/NH']);
@@ -204,6 +204,30 @@ test('MIMESIS discovers its Steam installation and uses its own executable and a
   assert.deepEqual(launched, [{ executable: await fs.realpath(path.join(steam, 'Steam.exe')), args: ['-applaunch', '2827200'] }]);
 });
 
+test('Moon Sweepers discovers the registered game and dispatches fixed installed-loader launch flags', WINDOWS_ONLY, async t => {
+  let running = false;
+  const { game, steam, gameDir, profilePath, adapter, launched } = await fixture(t, {
+    gameId: 'moon-sweepers', assertClosed: async () => { if (running) throw new Error('Game is running'); },
+  });
+  assert.equal(game.steamId, '5335510');
+  assert.equal(game.executable, 'MoonSweepers.exe');
+  assert.equal(game.dataDirectory, 'MoonSweepers_Data');
+  assert.equal((await adapter.findGame()).gameDir, await fs.realpath(gameDir));
+  await assert.rejects(adapter.getLaunchStatus(profilePath), /registered in your Steam library/);
+  await adapter.launchInstalledGame({ gameDir, mode: 'modded' });
+  await adapter.launchInstalledGame({ gameDir, mode: 'vanilla' });
+  assert.deepEqual(launched.map(result => result.args), [
+    ['-applaunch', '5335510', '--doorstop-enabled', 'true'],
+    ['-applaunch', '5335510', '--doorstop-enabled', 'false'],
+  ]);
+  assert(launched.every(result => result.executable === path.join(steam, 'Steam.exe')));
+  await assert.rejects(adapter.launchInstalledGame({ gameDir: profilePath, mode: 'modded' }), /registered in your Steam library/);
+  await assert.rejects(adapter.launchInstalledGame({ gameDir, mode: 'invalid' }), /Choose a modded or vanilla/);
+  running = true;
+  await assert.rejects(adapter.launchInstalledGame({ gameDir, mode: 'modded' }), /Game is running/);
+  assert.equal(launched.length, 2);
+});
+
 for (const major of [3, 4]) {
   test(`Steam stages Doorstop ${major} and dispatches matching launch flags`, WINDOWS_ONLY, async t => {
     const { root, steam, gameDir, profilePath, preloader, adapter, launched } = await fixture(t);
@@ -299,7 +323,7 @@ test('loader setup rolls back its files on a concurrent proxy collision', WINDOW
   assert.deepEqual(launched, []);
 });
 
-for (const gameId of ['repo', 'peak']) {
+for (const gameId of ['repo', 'peak', 'content-warning']) {
   test(`${gameId} discovers its separate Steam library and launches isolated modded/vanilla profiles`, WINDOWS_ONLY, async t => {
     const { root, game, steam, gameDir, profilePath, preloader, adapter, launched } = await fixture(t, { gameId });
     const loaderPath = await stageLoader(root, 4);

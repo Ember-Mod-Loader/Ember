@@ -216,7 +216,7 @@ test('progress supports unknown content lengths and never completes an invalid Z
   assert.equal(events.at(-1).total, archive.length);
 });
 
-for (const [gameId, steamId] of [['peak', '3527290'], ['mimesis', '2827200']]) {
+for (const [gameId, steamId] of [['peak', '3527290'], ['mimesis', '2827200'], ['content-warning', '2881650']]) {
 test(`${gameId} catalog packages download into their game cache and persist profile history`, async t => {
   const root = await temporaryDirectory(t);
   const { getGame } = await import('../src/catalog.js');

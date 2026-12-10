@@ -8,7 +8,7 @@ const { createDownloadHistory } = require('../electron/download-history.cjs');
 const { temporaryDirectory } = require('./temp-directory.cjs');
 const { zipFixture } = require('./zip-fixture.cjs');
 
-const GAME_IDS = ['lethal-company', 'repo', 'peak', 'mimesis'];
+const GAME_IDS = ['lethal-company', 'repo', 'peak', 'mimesis', 'content-warning'];
 const GENERIC_LOADER = { namespace: 'BepInEx', name: 'BepInExPack', version: '5.4.2305' };
 const PLUGIN = { namespace: 'Tests', name: 'Example', version: '1.0.0' };
 const loaderFor = gameId => gameId === 'peak'

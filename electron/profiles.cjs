@@ -10,7 +10,7 @@ const { chooseLoader } = require('./loaders.cjs');
 const { createPackageMapper } = require('./package-layout.cjs');
 
 const GAME = 'lethal-company';
-const GAMES = new Map([['lethal-company', 'Lethal Company'], ['repo', 'R.E.P.O.'], ['peak', 'PEAK'], ['mimesis', 'MIMESIS']]);
+const GAMES = new Map([['lethal-company', 'Lethal Company'], ['repo', 'R.E.P.O.'], ['peak', 'PEAK'], ['mimesis', 'MIMESIS'], ['content-warning', 'Content Warning']]);
 const PRELOADER = 'BepInEx/core/BepInEx.Preloader.dll';
 const FORMAT = 2;
 const DEFAULT_RUNTIME = 'runtime';

@@ -1,12 +1,14 @@
 # Privacy
 
-Applies to Ember 0.6.16.
+Applies to Ember 0.6.17.
 
 ## On your device
 
 Wallpaper choices and reward unlocks are stored locally and stay available across profiles and games. Redeeming codes does not contact a server, and profile sharing does not transfer unlocks.
 
-Profiles, favorites, preferences, game setup information, download progress history, and downloaded ZIPs are stored locally. Ember has no account system, behavioral tracking, or app crash-report upload. Game setup reads the local Steam installation information needed to locate Lethal Company, R.E.P.O., PEAK, and MIMESIS. Mods that place files in the game folder have their replaced files backed up locally; edited mod files are kept as recovery copies during restoration.
+Profiles, favorites, preferences, game setup information, download progress history, and downloaded ZIPs are stored locally. Ember has no account system, behavioral tracking, or app crash-report upload. Game setup reads the local Steam installation information needed to locate Lethal Company, R.E.P.O., PEAK, MIMESIS, Content Warning, and Moon Sweepers. Mods that place files in the game folder have their replaced files backed up locally. Edited mod files are kept as recovery copies during restoration.
+
+Moon Sweepers support reads its installed loader configuration and checks for required local files before launching. Opening its mod or loader links uses your browser to visit Nexus Mods or the MSML author's GitHub page. Those sites receive ordinary connection information.
 
 Ember stores a temporary random presence-session lease in local app data. It is valid for 120 seconds after its last renewal, allowing quick restarts to reuse a session rather than briefly count twice. Each app process receives new connection ownership. Expired leases are ignored and replaced with a new random session; this is not a stable device identifier.
 

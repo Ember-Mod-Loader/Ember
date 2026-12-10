@@ -10,7 +10,7 @@ import { createModUpdateScanner } from './mod-update-scanner.js';
 const desktop = window.modRelayDesktop;
 const CLIENT_VERSION = __APP_VERSION__;
 const manager = createManager(undefined, { live: true });
-const availableGames = GAMES.filter(game => ['lethal-company', 'repo', 'peak', 'mimesis'].includes(game.id));
+const availableGames = GAMES.filter(game => ['lethal-company', 'repo', 'peak', 'mimesis', 'content-warning', 'moon-sweepers'].includes(game.id));
 if (!availableGames.some(game => game.id === manager.game.id)) manager.switchGame(availableGames[0].id);
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
@@ -190,15 +190,15 @@ function render() {
       </div>
       <nav aria-label="Workspace">
         <div class="nav-group"><div class="side-label">LIBRARY</div>
-          ${nav('browse')}${nav('library', installed.length, updates.length)}${nav('favorites')}${nav('downloads', activeDownloads())}
+          ${nav('browse')}${game.external ? '' : nav('library', installed.length, updates.length) + nav('favorites') + nav('downloads', activeDownloads())}
         </div>
         <div class="nav-group"><div class="side-label">MANAGE</div>
-          ${nav('profiles')}${nav('settings')}
+          ${game.external ? '' : nav('profiles')}${nav('settings')}
         </div>
       </nav>
       <div class="sidebar-bottom">
         <div class="launch-panel">
-          <div class="launch-caption"><span class="status-dot${enabledCount ? ' active' : ''}" aria-hidden="true"></span><span><strong>${enabledCount.toLocaleString()}</strong> ${enabledCount === 1 ? 'mod' : 'mods'} enabled</span></div>
+          <div class="launch-caption"><span class="status-dot${(game.external ? ui.gameStatus?.canLaunchModded : enabledCount) ? ' active' : ''}" aria-hidden="true"></span><span>${game.external ? esc(ui.gameStatus?.loaderName || 'External mod setup') : `<strong>${enabledCount.toLocaleString()}</strong> ${enabledCount === 1 ? 'mod' : 'mods'} enabled`}</span></div>
           ${!manager.live || nativeLaunchSupported() ? `<div class="launch-actions">
             ${button(launchPresentation().label, launchPresentation().symbol, 'launch-default', { style: 'primary launch-button', disabled: launchPresentation().disabled })}
             <button class="launch-options" type="button" data-action="launch-options" aria-label="Launch options" title="Launch options">${icon('down', 16)}</button>
@@ -215,11 +215,11 @@ function render() {
           <span class="crumb-game">${esc(game.name)}</span>${icon('chevron', 13)}<strong>${pageLabel(ui.page)}</strong>
         </div>
         <div class="top-actions">
-          <button type="button" class="source-badge demo-badge" data-action="about"><span></span>Thunderstore</button>
+          <button type="button" class="source-badge demo-badge" data-action="${game.external ? 'moon-mods' : 'about'}"><span></span>${game.external ? 'Nexus Mods' : 'Thunderstore'}</button>
           ${presencePill()}
-          <button type="button" class="profile-picker" data-action="pick-profile" aria-label="Switch profile, ${esc(profile.name)}">
+          ${game.external ? '' : `<button type="button" class="profile-picker" data-action="pick-profile" aria-label="Switch profile, ${esc(profile.name)}">
             <span class="profile-icon">${icon('users', 15)}</span><span class="profile-picker-name">${esc(profile.name)}</span>${icon('down', 15)}
-          </button>
+          </button>`}
         </div>
       </header>
       <main id="main" class="content${manager.state.settings.compactMode ? ' compact' : ''}" tabindex="-1">${renderPage()}</main>
@@ -253,6 +253,7 @@ function heading(kicker, title, subtitle, actions = '') {
 }
 
 function renderPage() {
+  if (manager.game.external && ui.page !== 'settings') return externalGamePage();
   switch (ui.page) {
     case 'browse': return browsePage();
     case 'favorites': return favoritesPage();
@@ -261,6 +262,15 @@ function renderPage() {
     case 'downloads': return downloadsPage();
     case 'settings': return settingsPage();
   }
+}
+
+function externalGamePage() {
+  return `${heading('EXPERIMENTAL', 'Moon Sweepers', 'Launch your installed Moon Sweepers mod setup through Ember.')}
+    ${gameSetupPanel()}
+    <section class="settings-panel"><h2>Find mods</h2>
+      <p class="muted">Moon Sweepers mods use their own loaders. Follow the mod author's requirements, then install the files into your game folder.</p>
+      <div class="game-actions">${button('Browse Nexus Mods', 'diagonal', 'moon-mods')}${button('MSML loader guide', 'diagonal', 'moon-loader')}</div>
+    </section>`;
 }
 
 function browsePage() {
@@ -634,6 +644,19 @@ function settingsPage() {
 
 function gameSetupPanel() {
   const status = ui.gameStatus;
+  if (manager.game.external) {
+    return `<section class="settings-panel game-setup">
+      <h2>Moon Sweepers setup</h2>
+      <p class="muted">${status === undefined ? 'Looking for your Steam installation…' : esc(status?.message || 'Choose your Moon Sweepers Steam folder.')}</p>
+      ${status?.gameDir ? `<p class="game-path">${esc(status.gameDir)}</p>` : ''}
+      <p class="muted">Experimental support uses a compatible BepInEx 6 loader installed in the game folder. Mods and settings are shared by every launch of this game.</p>
+      <div class="game-actions">${button('Choose game folder', 'file', 'choose-game', { disabled: ui.gameBusy })}
+        ${button('Refresh', 'refresh', 'moon-refresh', { disabled: ui.gameBusy })}
+        ${button('Open mods folder', 'file', 'moon-open-mods', { disabled: !status?.gameDir })}
+        ${button('Loader setup', 'diagonal', 'moon-loader')}
+      </div>
+    </section>`;
+  }
   return `<section class="settings-panel game-setup">
     <h2>${esc(manager.game.name)} setup</h2>
     <p class="muted">${status === undefined ? 'Looking for your Steam installation…' : esc(status?.message || `Choose the ${manager.game.name} folder from your Steam library.`)}</p>
@@ -750,8 +773,8 @@ function renderDialog() {
       break;
     }
     case 'games':
-      dialog.innerHTML = `${dialogHeader('Switch game', 'Each game has its own catalog and profiles.')}
-        <div class="dialog-list">${availableGames.map(game => `<button type="button" class="dialog-row" data-action="select-game" data-id="${esc(game.id)}">${gameArt(game)}<span><strong>${esc(game.name)}</strong><small>${game.id === manager.game.id ? 'Current game' : 'Thunderstore community'}</small></span>${icon(game.id === manager.game.id ? 'check' : 'chevron', 17)}</button>`).join('')}</div>`;
+      dialog.innerHTML = `${dialogHeader('Switch game')}
+        <div class="dialog-list">${availableGames.map(game => `<button type="button" class="dialog-row" data-action="select-game" data-id="${esc(game.id)}">${gameArt(game)}<span><strong>${esc(game.name)}</strong><small>${game.external ? 'Experimental · Installed loader' : game.id === manager.game.id ? 'Current game' : 'Thunderstore community'}</small></span>${icon(game.id === manager.game.id ? 'check' : 'chevron', 17)}</button>`).join('')}</div>`;
       break;
     case 'profiles':
       dialog.innerHTML = `${dialogHeader('Switch profile', `Choose a profile for ${manager.game.name}.`)}
@@ -812,7 +835,7 @@ function renderDialog() {
           </div>
           <div data-import-section="thunderstore" hidden>
             <label>Profile code<input class="field code-field" type="text" name="thunderstoreCode" placeholder="Paste your Thunderstore profile code" maxlength="100" spellcheck="false" autocomplete="off"></label>
-            <label>Game<select class="field" name="importGame">${availableGames.map(game => `<option value="${esc(game.id)}"${game.id === manager.game.id ? ' selected' : ''}>${esc(game.name)}</option>`).join('')}</select></label>
+            <label>Game<select class="field" name="importGame">${availableGames.filter(game => !game.external).map(game => `<option value="${esc(game.id)}"${game.id === manager.game.id ? ' selected' : ''}>${esc(game.name)}</option>`).join('')}</select></label>
             <p class="import-note">Choose the game this profile was made for.</p>
           </div>
           <div class="import-review" role="status" hidden></div>
@@ -899,6 +922,7 @@ function notify(message, error = false) {
 }
 
 function navigate(page, libraryFilter = 'all') {
+  if (manager.game.external && page !== 'settings') page = 'browse';
   closeDialog();
   window.clearTimeout(searchTimer);
   window.clearTimeout(prefetchTimer);
@@ -916,14 +940,14 @@ async function loadGameStatus() {
   const request = ++gameStatusRequestNumber;
   let status;
   try {
-    status = await desktop.gameStatus(gameId);
+    status = await (manager.game.external ? desktop.moonStatus() : desktop.gameStatus(gameId));
   } catch (error) {
     status = { ...ui.gameStatus, message: errorMessage(error), statusError: true };
   }
   if (gameId !== manager.game.id || request !== gameStatusRequestNumber) return;
   ui.gameStatus = status;
   updateLaunchControls();
-  if (nativeLaunchSupported() && ui.page === 'settings') render();
+  if (nativeLaunchSupported() && (ui.page === 'settings' || manager.game.external)) render();
 }
 
 async function pollRunningGame() {
@@ -931,7 +955,7 @@ async function pollRunningGame() {
   const gameId = manager.game.id;
   runningStatusPolling = true;
   try {
-    const status = await desktop.gameRunningStatus(gameId);
+    const status = await (manager.game.external ? desktop.moonRunningStatus() : desktop.gameRunningStatus(gameId));
     if (gameId !== manager.game.id) return;
     ui.gameStatus = { ...ui.gameStatus, ...status, statusError: false };
     updateLaunchControls();
@@ -992,6 +1016,17 @@ async function setupRequest() {
 
 async function requestLaunch(mode = manager.state.settings.launchMode) {
   if (!nativeLaunchSupported() || ui.gameBusy) return;
+  if (manager.game.external) {
+    const gameId = manager.game.id;
+    await gameTask(async () => {
+      await desktop.launchMoon(mode);
+      if (manager.game.id === gameId) {
+        ui.gameStatus = { ...ui.gameStatus, launchPending: true, statusError: false };
+        await pollRunningGame();
+      }
+    }, 'Steam received the launch request.');
+    return;
+  }
   const { id: gameId, name: gameName } = manager.game;
   const profileId = manager.profile.id;
   const status = await desktop.gameStatus(gameId);
@@ -1028,7 +1063,7 @@ async function launchGame(mode, fingerprint) {
 
 async function loadCatalog(append = false) {
   window.clearTimeout(prefetchTimer);
-  if (!manager.live || ui.page !== 'browse') return;
+  if (!manager.live || ui.page !== 'browse' || manager.game.external) return;
   if (!desktop?.fetchCatalog) {
     ui.feed = { ...emptyFeed(), error: 'Open the Ember desktop app to connect to Thunderstore.' };
     refreshCatalogResults();
@@ -1140,6 +1175,7 @@ function currentModUpdateVisit(visit) {
 }
 
 function syncModUpdateVisit() {
+  if (manager.game.external) { modUpdateVisit?.controller.abort(); modUpdateVisit = null; return; }
   if (!modUpdateScanner || startup.dataset.ready !== 'true' || currentModUpdateVisit(modUpdateVisit)) return;
   modUpdateVisit?.controller.abort();
   const visit = modUpdateVisit = { profileId: manager.profile.id, gameId: manager.game.id, controller: new AbortController(), checked: false, promptPending: false, lastStarted: 0 };
@@ -1343,6 +1379,10 @@ async function handleAction(action, id) {
     case 'navigate': navigate(id); break;
     case 'menu': ui.menu = !ui.menu; render(); break;
     case 'games': openDialog('games'); break;
+    case 'moon-mods': await desktop.openMoonSource('mods'); break;
+    case 'moon-loader': await desktop.openMoonSource('loader'); break;
+    case 'moon-open-mods': await desktop.openMoonMods(); break;
+    case 'moon-refresh': await loadGameStatus(); break;
     case 'about': openDialog('about'); break;
     case 'wallpapers': openDialog('wallpapers'); break;
     case 'codes': openDialog('codes'); break;
@@ -1492,7 +1532,7 @@ async function handleAction(action, id) {
       const gameId = manager.game.id;
       gameStatusRequestNumber++;
       await gameTask(async () => {
-        const status = await desktop.chooseGame(gameId);
+        const status = await (manager.game.external ? desktop.chooseMoonGame() : desktop.chooseGame(gameId));
         if (gameId === manager.game.id) ui.gameStatus = status;
       });
       break;

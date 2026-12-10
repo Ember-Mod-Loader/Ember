@@ -7,6 +7,7 @@ const { pathToFileURL } = require('node:url');
 const { fetchCatalog, fetchPackage, fetchPackageUpdate, fetchPackageVersion, fetchProfilePackageVersion } = require('./thunderstore.cjs');
 const { createPackageCache } = require('./packages.cjs');
 const { registerGameActions } = require('./game-actions.cjs');
+const { registerMoonActions } = require('./moon-actions.cjs');
 const { createDownloadHistory } = require('./download-history.cjs');
 const { createSharingClient } = require('./sharing.cjs');
 const { createClientUpdates } = require('./client-updates.cjs');
@@ -158,7 +159,7 @@ async function downloadPackages(cache, gameId, roots, history, operationId, thun
   for (const ref of roots) await resolve(ref);
   const loaderNamespace = gameId === 'mimesis' ? 'LavaGang' : 'BepInEx';
   const loaderName = gameId === 'mimesis' ? 'MelonLoader' : gameId === 'peak' ? 'BepInExPack_PEAK' : 'BepInExPack';
-  if (['lethal-company', 'repo', 'peak', 'mimesis'].includes(gameId) && roots.some(ref => !ref.version) &&
+  if (['lethal-company', 'repo', 'peak', 'mimesis', 'content-warning'].includes(gameId) && roots.some(ref => !ref.version) &&
       [...packages.values()].some(mod => mod.namespace === loaderNamespace && mod.name === loaderName)) {
     await resolve({ namespace: loaderNamespace, name: loaderName });
   }
@@ -245,7 +246,10 @@ if (!app.requestSingleInstanceLock()) {
     const gameActions = registerGameActions({
       directory: app.getPath('userData'), cache, history, handle, dialog, shell, getWindow: () => window,
     });
-    gameWorkBusy = gameActions.isBusy;
+    const moonActions = registerMoonActions({
+      directory: app.getPath('userData'), handle, dialog, shell, getWindow: () => window,
+    });
+    gameWorkBusy = () => gameActions.isBusy() || moonActions.isBusy();
     let presenceLease = null;
     try {
       presenceLease = await acquirePresenceLease(path.join(app.getPath('userData'), 'presence-session.json'));

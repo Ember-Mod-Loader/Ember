@@ -4,7 +4,7 @@
 
 # Ember
 
-A Windows mod manager for Lethal Company, R.E.P.O., PEAK, and MIMESIS, powered by Thunderstore.
+A Windows mod manager for Lethal Company, R.E.P.O., PEAK, MIMESIS, and Content Warning, powered by Thunderstore. Moon Sweepers has experimental support for launching an installed mod loader.
 
 [![Latest release](https://img.shields.io/github/v/release/Ember-Mod-Loader/Ember?style=flat-square&label=latest&color=ff6a00)](https://github.com/Ember-Mod-Loader/Ember/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-20232a?style=flat-square)](LICENSE)
@@ -25,10 +25,13 @@ Windows builds are currently unsigned. Checksums are included with each release.
 
 ## Supported games
 
-| <img src="public/art/game-lethal-company.jpg" alt="Lethal Company" width="64"><br>Lethal Company | <img src="public/art/game-repo.jpg" alt="R.E.P.O." width="64"><br>R.E.P.O. | <img src="public/art/game-peak.jpg" alt="PEAK" width="64"><br>PEAK | <img src="public/art/game-mimesis.jpg" alt="MIMESIS" width="64"><br>MIMESIS |
-| :---: | :---: | :---: | :---: |
+| <img src="public/art/game-lethal-company.jpg" alt="Lethal Company" width="64"><br>Lethal Company | <img src="public/art/game-repo.jpg" alt="R.E.P.O." width="64"><br>R.E.P.O. | <img src="public/art/game-peak.jpg" alt="PEAK" width="64"><br>PEAK |
+| :---: | :---: | :---: |
+| <img src="public/art/game-mimesis.jpg" alt="MIMESIS" width="64"><br>MIMESIS | <img src="public/art/game-content-warning.jpg" alt="Content Warning" width="64"><br>Content Warning | <img src="public/art/game-moon-sweepers.jpg" alt="Moon Sweepers" width="64"><br>Moon Sweepers · Experimental |
 
 Ember finds supported games in your Steam libraries. If a game isn't found, choose its folder in **Settings**.
+
+For Moon Sweepers, install a compatible [MSML](https://github.com/Wehrum/MSML) or [BepInEx 6 IL2CPP setup with the MoonSweepers patcher](https://www.nexusmods.com/moonsweepers/mods/9) following its author's instructions. Select Moon Sweepers in Ember to launch modded or vanilla, open its mods folder, or browse Nexus Mods. This experimental integration uses the loader and mods in the game folder. Install and update those mods through their own loader or author pages.
 
 ## Features
 
@@ -59,7 +62,7 @@ Close the game before changing its loader or preparing a profile. The setup pane
 
 Ember asks before adding a loader to a clean game installation. Compatible existing loaders are reused automatically. The launch button shows **Starting…** while Steam opens the game, then **Running** until it closes.
 
-PEAK uses **BepInExPack_PEAK**; Lethal Company and R.E.P.O. use **BepInExPack**. MIMESIS uses **LavaGang's MelonLoader**, version 0.7.0 or newer. Keep mods for different loaders in separate profiles. If custom Steam launch options interfere, check **Steam → Properties → Launch Options** for that game.
+PEAK uses **BepInExPack_PEAK**. Lethal Company, R.E.P.O., and Content Warning use **BepInExPack**. MIMESIS uses **LavaGang's MelonLoader**, version 0.7.0 or newer. Keep mods for different loaders in separate profiles. If custom Steam launch options interfere, check **Steam → Properties → Launch Options** for that game.
 
 Ember handles BepInEx plugins, patchers, configs, core libraries, and MonoMod patches, plus modern MelonLoader mods, plugins, libraries, and UserData. Package wrappers and explicit game-root or game-data files are recognized. Game-root files are backed up before replacement and restored when switching profiles, launching vanilla, or removing Ember's loader. If those files were edited, Ember keeps a recovery copy in the game folder.
 

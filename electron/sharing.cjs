@@ -8,7 +8,7 @@ const MAX_PROFILE_BYTES = 3 * 1024 * 1024;
 const KEY = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CODE = new RegExp(`^(?:EMBER-)?(${KEY})$`, 'i');
 const CDN_HOSTS = new Set(['ccdn.thunderstore.io', 'cdn.thunderstore.io', 'gcdn.thunderstore.io']);
-const GAME_IDS = new Set(['lethal-company', 'repo', 'peak', 'mimesis']);
+const GAME_IDS = new Set(['lethal-company', 'repo', 'peak', 'mimesis', 'content-warning']);
 
 function parseProfileJson(value, importing = false) {
   const message = importing

@@ -4,6 +4,7 @@ const COMMUNITIES = new Map([
   ['repo', 'repo'],
   ['peak', 'peak'],
   ['mimesis', 'mimesis'],
+  ['content-warning', 'content-warning'],
   ['valheim', 'valheim'],
   ['risk-of-rain-2', 'riskofrain2'],
 ]);

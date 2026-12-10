@@ -238,6 +238,27 @@ function packageFor(gameId, ref, dependencies = []) {
     description: '', category: 'Mods', categories: [], downloads: 1, icon: '', url: '' };
 }
 
+test('Content Warning profile codes retain the selected game, disabled mods and settings', async () => {
+  const payload = nativePayload([
+    nativeMod('BepInEx-BepInExPack', '5.4.2305'), nativeMod('Tests-Optional', '1.2.3', false),
+  ], [{ name: 'config/content-warning.cfg', content: 'Enabled = false' }]);
+  const client = createSharingClient({ fetchImpl: async () => new Response(payload), resolvePackage: packageFor });
+  const json = await client.resolveThunderstoreProfile(key, 'content-warning');
+  const { createManager } = await import('../src/model.js');
+  const manager = createManager({ getItem: () => null, setItem: () => {} }, { live: true });
+  const input = manager.readImport(json);
+  manager.importProfile(json, input.mods.map(mod => mod.package));
+  assert.equal(manager.game.id, 'content-warning');
+  assert.equal(manager.profile.mods[1].enabled, false);
+  assert.deepEqual(manager.profile.configFiles, { 'content-warning.cfg': 'Enabled = false' });
+  const exported = manager.exportProfile().json;
+  const publisher = createSharingClient({ fetchImpl: async (_url, options) => {
+    assert.equal(options.body, exported);
+    return Response.json({ key });
+  } });
+  assert.equal(await publisher.publishProfile(exported), code);
+});
+
 test('MIMESIS native codes and Ember share codes retain MelonLoader UserData configuration', async () => {
   const payload = nativePayload([nativeMod('LavaGang-MelonLoader', '0.7.3')], [
     { name: 'UserData/MelonPreferences.cfg', content: '[Crew]\nName = café ☕' },

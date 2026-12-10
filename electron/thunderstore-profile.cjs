@@ -12,7 +12,7 @@ const MAX_EXPANDED_BYTES = 16 * 1024 * 1024;
 const MAX_PROFILE_METADATA_BYTES = 256 * 1024;
 const MAX_ARCHIVE_ENTRIES = 10000;
 const PROFILE_MARKER = '#r2modman';
-const GAMES = new Set(['lethal-company', 'repo', 'peak', 'mimesis']);
+const GAMES = new Set(['lethal-company', 'repo', 'peak', 'mimesis', 'content-warning']);
 // Mod lists come from export.r2x; Ember uses the selected loader's configuration.
 const MANAGER_FILE = /^(?:mods\.yml|doorstop_config\.ini)$/i;
 const INVALID_CHARACTER = /[<>:"\\|?*\x00-\x1f\x7f]/;

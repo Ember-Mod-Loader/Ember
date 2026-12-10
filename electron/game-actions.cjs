@@ -7,7 +7,7 @@ const { normalizeConfigFiles } = require('./config-files.cjs');
 
 function registerGameActions({ directory, cache, history, handle, dialog, shell, getWindow, createLauncher = createSteamAdapter, createProfiles = createProfileBuilder, now = Date.now, launchPendingMs = 30_000 }) {
   const games = new Map([
-    ['lethal-company', 'Lethal Company'], ['repo', 'R.E.P.O.'], ['peak', 'PEAK'], ['mimesis', 'MIMESIS'],
+    ['lethal-company', 'Lethal Company'], ['repo', 'R.E.P.O.'], ['peak', 'PEAK'], ['mimesis', 'MIMESIS'], ['content-warning', 'Content Warning'],
   ].map(([id, name]) => [id, {
     id, name, settingsPath: path.join(directory, `${id}.json`), launchPendingUntil: 0,
     launcher: createLauncher({ gameId: id }),

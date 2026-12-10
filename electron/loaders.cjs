@@ -1,4 +1,4 @@
-const SUPPORTED = new Set(['lethal-company', 'repo', 'peak', 'mimesis']);
+const SUPPORTED = new Set(['lethal-company', 'repo', 'peak', 'mimesis', 'content-warning']);
 
 function chooseLoader(refs, gameId) {
   if (!SUPPORTED.has(gameId)) throw new Error('Choose a supported game.');

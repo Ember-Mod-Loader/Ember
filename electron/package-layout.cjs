@@ -11,6 +11,7 @@ const GAME_LAYOUTS = Object.freeze({
   repo: { data: 'REPO_Data', folders: ['REPO', 'R.E.P.O.'] },
   peak: { data: 'PEAK_Data', folders: ['PEAK'] },
   mimesis: { data: 'MIMESIS_Data', folders: ['MIMESIS'] },
+  'content-warning': { data: 'Content Warning_Data', folders: ['Content Warning'] },
 });
 
 function unsupported(entry, reason) {
