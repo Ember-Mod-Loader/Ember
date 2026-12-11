@@ -20,6 +20,16 @@ function mockUpdater() {
 
 function options(updater, extra = {}) { return { updater, version: '0.5.0', ...extra }; }
 
+test('Nexus test builds never check for or install stable client updates', async () => {
+  const updater = mockUpdater();
+  const client = createClientUpdates({ updater, version: '0.6.18-nexus.1', enabled: true, testing: true });
+  assert.equal((await client.checkForUpdates({ automatic: true })).status, 'unsupported');
+  assert.equal((await client.installUpdate()).status, 'unsupported');
+  assert.match(client.getStatus().message, /test builds are updated manually/);
+  assert.equal(updater.checks, 0);
+  assert.deepEqual(updater.installs, []);
+});
+
 test('installed updater uses verified library downloads and defensive status snapshots', () => {
   const updater = mockUpdater();
   const client = createClientUpdates(options(updater, { publish: state => { state.latestVersion = 'mutated'; } }));

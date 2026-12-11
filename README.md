@@ -4,7 +4,7 @@
 
 # Ember
 
-A Windows mod manager for Lethal Company, R.E.P.O., PEAK, MIMESIS, and Content Warning, powered by Thunderstore. Moon Sweepers has experimental support for launching an installed mod loader.
+A Windows mod manager for Lethal Company, R.E.P.O., PEAK, MIMESIS, and Content Warning, powered by Thunderstore. The Moon Sweepers test build adds Nexus browsing, BepInEx setup, and mod archive imports.
 
 [![Latest release](https://img.shields.io/github/v/release/Ember-Mod-Loader/Ember?style=flat-square&label=latest&color=ff6a00)](https://github.com/Ember-Mod-Loader/Ember/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-20232a?style=flat-square)](LICENSE)
@@ -31,7 +31,7 @@ Windows builds are currently unsigned. Checksums are included with each release.
 
 Ember finds supported games in your Steam libraries. If a game isn't found, choose its folder in **Settings**.
 
-For Moon Sweepers, install a compatible [MSML](https://github.com/Wehrum/MSML) or [BepInEx 6 IL2CPP setup with the MoonSweepers patcher](https://www.nexusmods.com/moonsweepers/mods/9) following its author's instructions. Select Moon Sweepers in Ember to launch modded or vanilla, open its mods folder, or browse Nexus Mods. This experimental integration uses the loader and mods in the game folder. Install and update those mods through their own loader or author pages.
+For Moon Sweepers, the [Nexus test build](docs/nexus-testing.md) browses the game's catalog, sets up the required BepInEx build, and manages imported ZIPs. Download archives on Nexus and import them from the mod's file page in Ember. Existing compatible MSML setups can also be launched. Moon Sweepers uses one mod setup in the game folder. The Nexus integration is awaiting application registration before public release.
 
 ## Features
 

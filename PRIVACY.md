@@ -1,6 +1,6 @@
 # Privacy
 
-Applies to Ember 0.6.17.
+Applies to the Ember 0.6.18 Nexus test build.
 
 ## On your device
 
@@ -8,7 +8,11 @@ Wallpaper choices and reward unlocks are stored locally and stay available acros
 
 Profiles, favorites, preferences, game setup information, download progress history, and downloaded ZIPs are stored locally. Ember has no account system, behavioral tracking, or app crash-report upload. Game setup reads the local Steam installation information needed to locate Lethal Company, R.E.P.O., PEAK, MIMESIS, Content Warning, and Moon Sweepers. Mods that place files in the game folder have their replaced files backed up locally. Edited mod files are kept as recovery copies during restoration.
 
-Moon Sweepers support reads its installed loader configuration and checks for required local files before launching. Opening its mod or loader links uses your browser to visit Nexus Mods or the MSML author's GitHub page. Those sites receive ordinary connection information.
+Moon Sweepers support reads its installed loader configuration and checks for required local files before launching. The Nexus test build stores its managed mod index, file content, and recovery journal in `.ember-nexus` inside the game folder. It uses separate app preferences in `Ember Nexus Test` under local app data. Imported files are verified locally and are not uploaded.
+
+Moon Sweepers catalog browsing sends search text, filters, and the game's public identifier to Nexus Mods' public API. Opening a mod requests its public mod/file IDs and requirements. Importing a selected archive sends its MD5 checksum to Nexus for file identification; the archive itself stays on your device. Artwork loads from Nexus's image delivery service. These requests identify Ember and its version, and Nexus receives ordinary connection information such as IP addresses. This build does not collect or store Nexus credentials. [Nexus privacy policy](https://help.nexusmods.com/article/20-privacy-policy)
+
+Choosing BepInEx setup downloads a fixed loader build from `builds.bepinex.dev`. On the first game launch, the loader may fetch the game's Unity reference libraries. Opening mod or loader links uses your browser to visit Nexus Mods or the MSML author's GitHub page. Those sites receive ordinary connection information.
 
 Ember stores a temporary random presence-session lease in local app data. It is valid for 120 seconds after its last renewal, allowing quick restarts to reuse a session rather than briefly count twice. Each app process receives new connection ownership. Expired leases are ignored and replaced with a new random session; this is not a stable device identifier.
 

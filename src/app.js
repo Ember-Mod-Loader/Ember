@@ -6,6 +6,7 @@ import { createManager, MAX_IMPORT_LENGTH, PROFILE_NAME_LIMIT, WALLPAPERS } from
 import { icon } from './icons.js';
 import { createStartupUpdateFlow } from './startup-updates.js';
 import { createModUpdateScanner } from './mod-update-scanner.js';
+import { createNexusViews } from './nexus-ui.js';
 
 const desktop = window.modRelayDesktop;
 const CLIENT_VERSION = __APP_VERSION__;
@@ -30,7 +31,7 @@ const compactNumber = new Intl.NumberFormat('en', { notation: 'compact', maximum
 const displayTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 const emptyFeed = () => ({ mods: [], count: 0, categories: [], hasMore: false, page: 0, loading: false, error: '' });
-const ui = { page: 'browse', query: '', category: '', sort: '', showDeprecated: false, library: 'all', menu: false, dialog: null, feed: emptyFeed(), importingProfile: false, detail: null, gameStatus: undefined, gameBusy: false, downloads: [] };
+const ui = { page: 'browse', query: '', category: '', sort: '', showDeprecated: false, library: 'all', menu: false, dialog: null, feed: emptyFeed(), importingProfile: false, detail: null, gameStatus: undefined, gameBusy: false, downloads: [], moonMods: [], moonError: '' };
 const pendingModDownloads = new Map();
 const fetchModUpdate = desktop?.fetchPackageUpdate ?? desktop?.fetchPackage;
 const modUpdateScanner = fetchModUpdate && createModUpdateScanner({ fetchPackage: fetchModUpdate });
@@ -102,6 +103,7 @@ function updateLaunchControls() {
   }
 }
 const errorMessage = error => String(error?.message ?? error).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+const nexusViews = createNexusViews({ esc, icon, button, iconButton, modArt, modLabels, compactNumber, updateDate, dialogHeader, empty, ui });
 const PRESENCE_TOOLTIP = 'Active Ember app sessions in the last 90 seconds. Refreshes about every 30 seconds.';
 
 function presencePresentation() {
@@ -184,13 +186,13 @@ function render() {
       </button>
       <div class="game-section">
         <div class="side-label">ACTIVE GAME</div>
-        <button type="button" class="game-picker" data-action="games" aria-label="Change game, ${esc(game.name)}">
+        <button type="button" class="game-picker" data-action="games" aria-label="Change game, ${esc(game.name)}"${ui.gameBusy && game.external ? ' disabled' : ''}>
           ${gameArt(game)}<span><strong>${esc(game.name)}</strong><small>Switch game</small></span>${icon('chevrons', 16)}
         </button>
       </div>
       <nav aria-label="Workspace">
         <div class="nav-group"><div class="side-label">LIBRARY</div>
-          ${nav('browse')}${game.external ? '' : nav('library', installed.length, updates.length) + nav('favorites') + nav('downloads', activeDownloads())}
+          ${nav('browse')}${game.external ? nav('library', ui.moonMods.length) : nav('library', installed.length, updates.length) + nav('favorites') + nav('downloads', activeDownloads())}
         </div>
         <div class="nav-group"><div class="side-label">MANAGE</div>
           ${game.external ? '' : nav('profiles')}${nav('settings')}
@@ -198,7 +200,7 @@ function render() {
       </nav>
       <div class="sidebar-bottom">
         <div class="launch-panel">
-          <div class="launch-caption"><span class="status-dot${(game.external ? ui.gameStatus?.canLaunchModded : enabledCount) ? ' active' : ''}" aria-hidden="true"></span><span>${game.external ? esc(ui.gameStatus?.loaderName || 'External mod setup') : `<strong>${enabledCount.toLocaleString()}</strong> ${enabledCount === 1 ? 'mod' : 'mods'} enabled`}</span></div>
+          <div class="launch-caption"><span class="status-dot${(game.external ? ui.gameStatus?.canLaunchModded : enabledCount) ? ' active' : ''}" aria-hidden="true"></span><span>${game.external ? esc(ui.gameStatus?.loaderName || 'BepInEx setup needed') : `<strong>${enabledCount.toLocaleString()}</strong> ${enabledCount === 1 ? 'mod' : 'mods'} enabled`}</span></div>
           ${!manager.live || nativeLaunchSupported() ? `<div class="launch-actions">
             ${button(launchPresentation().label, launchPresentation().symbol, 'launch-default', { style: 'primary launch-button', disabled: launchPresentation().disabled })}
             <button class="launch-options" type="button" data-action="launch-options" aria-label="Launch options" title="Launch options">${icon('down', 16)}</button>
@@ -253,7 +255,7 @@ function heading(kicker, title, subtitle, actions = '') {
 }
 
 function renderPage() {
-  if (manager.game.external && ui.page !== 'settings') return externalGamePage();
+  if (manager.game.external && ui.page === 'library') return nexusViews.library(searchField);
   switch (ui.page) {
     case 'browse': return browsePage();
     case 'favorites': return favoritesPage();
@@ -264,22 +266,13 @@ function renderPage() {
   }
 }
 
-function externalGamePage() {
-  return `${heading('EXPERIMENTAL', 'Moon Sweepers', 'Launch your installed Moon Sweepers mod setup through Ember.')}
-    ${gameSetupPanel()}
-    <section class="settings-panel"><h2>Find mods</h2>
-      <p class="muted">Moon Sweepers mods use their own loaders. Follow the mod author's requirements, then install the files into your game folder.</p>
-      <div class="game-actions">${button('Browse Nexus Mods', 'diagonal', 'moon-mods')}${button('MSML loader guide', 'diagonal', 'moon-loader')}</div>
-    </section>`;
-}
-
 function browsePage() {
   const count = manager.live ? ui.feed.count : manager.catalog.length;
   return `
     <section class="catalog-section" aria-labelledby="catalog-title">
       <div class="section-heading"><div class="catalog-title"><h1 id="catalog-title">Explore the catalog</h1><span class="total-badge">${count.toLocaleString()} mods</span></div></div>
       <div class="catalog-controls">${searchField('Search mods…')}${categoryControls()}${sortControls()}</div>
-      <label class="deprecated-filter"><input id="show-deprecated" type="checkbox"${ui.showDeprecated ? ' checked' : ''}><span>Show deprecated</span></label>
+      ${manager.game.external ? nexusViews.notice() : `<label class="deprecated-filter"><input id="show-deprecated" type="checkbox"${ui.showDeprecated ? ' checked' : ''}><span>Show deprecated</span></label>`}
       <div id="results" aria-live="polite">${catalogResults()}</div>
     </section>`;
 }
@@ -330,8 +323,8 @@ function observeCatalog() {
   if (sentinel && ui.page === 'browse' && !ui.feed.loading && !ui.feed.error &&
       ui.feed.requestKey === catalogRequestKey() && startup.dataset.ready === 'true') {
     catalogObserver.observe(sentinel);
-    if (ui.feed.hasMore && ui.feed.mods.length < 120) {
-      prefetchTimer = window.setTimeout(() => { void loadCatalog(true); }, 60);
+    if (ui.feed.hasMore && (manager.game.external || ui.feed.mods.length < 120)) {
+      prefetchTimer = window.setTimeout(() => { void loadCatalog(true); }, manager.game.external ? 250 : 60);
     }
   }
 }
@@ -352,7 +345,7 @@ function refreshCatalogResults() {
   // Intentional filter resets still need fresh controls. Ordinary search responses
   // update results in place, retaining the input node, caret, and active IME.
   if (!results || search?.value !== ui.query || category?.value !== ui.category || sort?.value !== ui.sort ||
-      deprecated?.checked !== ui.showDeprecated || Boolean(app.querySelector('[data-action="clear-sort"]')) !== Boolean(ui.sort)) {
+      (!manager.game.external && deprecated?.checked !== ui.showDeprecated) || Boolean(app.querySelector('[data-action="clear-sort"]')) !== Boolean(ui.sort)) {
     render();
     return;
   }
@@ -387,6 +380,7 @@ function modLabels(mod, full = false) {
 }
 
 function modCard(mod) {
+  if (mod.source === 'nexus') return nexusViews.card(mod);
   const entry = manager.installed.find(item => item.id === mod.id);
   const favorite = manager.state.favorites.includes(mod.id);
   return `<article class="mod-card">
@@ -649,11 +643,13 @@ function gameSetupPanel() {
       <h2>Moon Sweepers setup</h2>
       <p class="muted">${status === undefined ? 'Looking for your Steam installation…' : esc(status?.message || 'Choose your Moon Sweepers Steam folder.')}</p>
       ${status?.gameDir ? `<p class="game-path">${esc(status.gameDir)}</p>` : ''}
-      <p class="muted">Experimental support uses a compatible BepInEx 6 loader installed in the game folder. Mods and settings are shared by every launch of this game.</p>
+      <p class="muted">Browse Nexus Mods and manage imported archives in Ember. Moon Sweepers uses one mod setup in the game folder.</p>
+      ${ui.moonProgress ? `<progress id="moon-loader-progress" class="download-progress" ${ui.moonProgress.total ? `max="${ui.moonProgress.total}" value="${ui.moonProgress.received}"` : ''} aria-label="Downloading BepInEx"></progress><p class="muted">Downloading BepInEx…</p>` : ''}
       <div class="game-actions">${button('Choose game folder', 'file', 'choose-game', { disabled: ui.gameBusy })}
         ${button('Refresh', 'refresh', 'moon-refresh', { disabled: ui.gameBusy })}
         ${button('Open mods folder', 'file', 'moon-open-mods', { disabled: !status?.gameDir })}
-        ${button('Loader setup', 'diagonal', 'moon-loader')}
+        ${button('Set up BepInEx', 'settings', 'moon-setup', { disabled: ui.gameBusy || gameIsActive() })}
+        ${button('MSML guide', 'diagonal', 'moon-loader')}
       </div>
     </section>`;
   }
@@ -696,6 +692,8 @@ function renderDialog() {
   dialog.classList.toggle('dependency-dialog', ['toggle-dependencies', 'remove-dependencies'].includes(type));
   dialog.classList.toggle('wallpaper-dialog', type === 'wallpapers');
   switch (type) {
+    case 'moon-setup': dialog.innerHTML = nexusViews.setup(); break;
+    case 'nexus-mod': dialog.innerHTML = nexusViews.details(); break;
     case 'profile-updates': {
       const updates = manager.updates;
       dialog.innerHTML = `${dialogHeader('Mod updates available', `${plural(updates.length, 'mod')} in ${manager.profile.name} ${updates.length === 1 ? 'has an update' : 'have updates'}.`)}
@@ -774,7 +772,7 @@ function renderDialog() {
     }
     case 'games':
       dialog.innerHTML = `${dialogHeader('Switch game')}
-        <div class="dialog-list">${availableGames.map(game => `<button type="button" class="dialog-row" data-action="select-game" data-id="${esc(game.id)}">${gameArt(game)}<span><strong>${esc(game.name)}</strong><small>${game.external ? 'Experimental · Installed loader' : game.id === manager.game.id ? 'Current game' : 'Thunderstore community'}</small></span>${icon(game.id === manager.game.id ? 'check' : 'chevron', 17)}</button>`).join('')}</div>`;
+        <div class="dialog-list">${availableGames.map(game => `<button type="button" class="dialog-row" data-action="select-game" data-id="${esc(game.id)}">${gameArt(game)}<span><strong>${esc(game.name)}</strong><small>${game.external ? 'Nexus Mods · Experimental' : game.id === manager.game.id ? 'Current game' : 'Thunderstore community'}</small></span>${icon(game.id === manager.game.id ? 'check' : 'chevron', 17)}</button>`).join('')}</div>`;
       break;
     case 'profiles':
       dialog.innerHTML = `${dialogHeader('Switch profile', `Choose a profile for ${manager.game.name}.`)}
@@ -922,7 +920,7 @@ function notify(message, error = false) {
 }
 
 function navigate(page, libraryFilter = 'all') {
-  if (manager.game.external && page !== 'settings') page = 'browse';
+  if (manager.game.external && !['browse', 'library', 'settings'].includes(page)) page = 'browse';
   closeDialog();
   window.clearTimeout(searchTimer);
   window.clearTimeout(prefetchTimer);
@@ -933,6 +931,32 @@ function navigate(page, libraryFilter = 'all') {
   document.querySelector('#main').focus({ preventScroll: true });
   if (manager.live && page === 'browse') void loadCatalog();
   if (nativeLaunchSupported() && page === 'settings') void loadGameStatus();
+}
+
+async function loadMoonInstalled(gameId = manager.game.id) {
+  try {
+    const mods = await desktop.moonInstalled();
+    if (gameId !== manager.game.id) return;
+    ui.moonMods = mods;
+    ui.moonError = '';
+  } catch (error) {
+    if (gameId === manager.game.id) ui.moonError = errorMessage(error);
+  }
+}
+
+async function showNexusDetails(modId) {
+  const request = { modId: Number(modId), loading: true };
+  ui.nexusDetail = request;
+  openDialog('nexus-mod', String(modId));
+  try { request.mod = await desktop.moonDetails(Number(modId)); }
+  catch (error) { request.error = errorMessage(error); }
+  request.loading = false;
+  if (ui.nexusDetail === request && ui.dialog?.type === 'nexus-mod') renderDialog();
+}
+
+async function changeNexusMod(id, enabled, remove = false) {
+  try { await gameTask(() => desktop.moonChangeMod(id, enabled, remove, true)); }
+  finally { await loadGameStatus(); }
 }
 
 async function loadGameStatus() {
@@ -946,6 +970,8 @@ async function loadGameStatus() {
   }
   if (gameId !== manager.game.id || request !== gameStatusRequestNumber) return;
   ui.gameStatus = status;
+  if (manager.game.external && !ui.gameBusy) await loadMoonInstalled(gameId);
+  if (gameId !== manager.game.id || request !== gameStatusRequestNumber) return;
   updateLaunchControls();
   if (nativeLaunchSupported() && (ui.page === 'settings' || manager.game.external)) render();
 }
@@ -1063,7 +1089,7 @@ async function launchGame(mode, fingerprint) {
 
 async function loadCatalog(append = false) {
   window.clearTimeout(prefetchTimer);
-  if (!manager.live || ui.page !== 'browse' || manager.game.external) return;
+  if (!manager.live || ui.page !== 'browse') return;
   if (!desktop?.fetchCatalog) {
     ui.feed = { ...emptyFeed(), error: 'Open the Ember desktop app to connect to Thunderstore.' };
     refreshCatalogResults();
@@ -1084,10 +1110,10 @@ async function loadCatalog(append = false) {
   if (append) refreshCatalogTail();
   else refreshCatalogResults();
   try {
-    const result = await desktop.fetchCatalog({ gameId, query, sort: sort || 'popular', page, category, showDeprecated });
+    const result = await (manager.game.external ? desktop.moonCatalog({ query, sort, page, category }) : desktop.fetchCatalog({ gameId, query, sort: sort || 'popular', page, category, showDeprecated }));
     if (token !== requestNumber || requestKey !== catalogRequestKey() || ui.page !== 'browse') return;
     const previousUpdates = manager.updates.length;
-    manager.registerPackages(result.mods);
+    if (!manager.game.external) manager.registerPackages(result.mods);
     const mods = new Map((append ? ui.feed.mods : []).map(mod => [mod.id, mod]));
     const added = result.mods.filter(mod => !mods.has(mod.id));
     for (const mod of result.mods) mods.set(mod.id, mod);
@@ -1238,6 +1264,7 @@ async function checkUpdates({ manual = false, visit = modUpdateVisit } = {}) {
 }
 
 function refreshResults() {
+  if (manager.game.external && ui.page === 'library') { render(); return; }
   const results = document.querySelector('#results');
   if (!results) return;
   const renderResults = { browse: catalogResults, favorites: favoriteResults, library: libraryResults }[ui.page];
@@ -1383,6 +1410,32 @@ async function handleAction(action, id) {
     case 'moon-loader': await desktop.openMoonSource('loader'); break;
     case 'moon-open-mods': await desktop.openMoonMods(); break;
     case 'moon-refresh': await loadGameStatus(); break;
+    case 'moon-setup': openDialog('moon-setup'); break;
+    case 'nexus-details': await showNexusDetails(id); break;
+    case 'nexus-download-page': await desktop.moonModPage(Number(id), Number(dialog.querySelector('#nexus-file')?.value)); break;
+    case 'moon-install-loader':
+      navigate('settings');
+      ui.moonProgress = { received: 0, total: null };
+      try { await gameTask(() => desktop.moonSetupLoader(), 'BepInEx installed. Add the MoonSweepers patcher next.'); }
+      finally { ui.moonProgress = null; await loadGameStatus(); }
+      openDialog('moon-setup');
+      break;
+    case 'nexus-import': {
+      const fileId = Number(dialog.querySelector('#nexus-file')?.value);
+      const layout = dialog.querySelector('#nexus-layout')?.value ?? 'bepinex';
+      const gameId = manager.game.id;
+      const imported = await gameTask(() => desktop.moonImportMod(Number(id), fileId, layout));
+      await loadGameStatus();
+      if (imported && manager.game.id === gameId) { navigate('library'); notify('Mod imported.'); }
+      break;
+    }
+    case 'nexus-remove-request': {
+      const mod = ui.moonMods.find(mod => mod.id === id);
+      if (mod) confirm(`Remove ${mod.name}?`, 'Ember will remove this mod’s managed files. Enabled mods that require it will be removed too.', 'Remove mod', 'nexus-remove', id);
+      break;
+    }
+    case 'nexus-remove': await changeNexusMod(id, false, true); break;
+    case 'nexus-disable': await changeNexusMod(id, false); break;
     case 'about': openDialog('about'); break;
     case 'wallpapers': openDialog('wallpapers'); break;
     case 'codes': openDialog('codes'); break;
@@ -1430,6 +1483,8 @@ async function handleAction(action, id) {
       manager.switchGame(id);
       gameStatusRequestNumber++;
       ui.gameStatus = undefined;
+      ui.moonMods = [];
+      ui.moonError = '';
       ui.feed = emptyFeed();
       navigate('browse');
       if (nativeLaunchSupported()) void loadGameStatus();
@@ -1672,6 +1727,12 @@ document.addEventListener('change', event => {
       ui.category = target.value;
       if (manager.live) void loadCatalog();
       else refreshResults();
+    } else if (target.dataset.moonToggle) {
+      const id = target.dataset.moonToggle;
+      if (!target.checked && ui.moonMods.some(mod => mod.enabled && mod.requirements.includes(id))) {
+        render();
+        confirm('Disable this mod?', 'Enabled mods that require it will be disabled too.', 'Disable affected mods', 'nexus-disable', id);
+      } else void changeNexusMod(id, target.checked).catch(error => notify(errorMessage(error), true));
     } else if (target.dataset.toggleMod) {
       const modId = target.dataset.toggleMod;
       const enabled = target.checked;
@@ -1982,6 +2043,12 @@ function updateWindowState(state) {
 desktop?.onWindowState?.(updateWindowState);
 desktop?.windowState?.().then(updateWindowState);
 desktop?.onDownloadProgress?.(updateDownloadRecord);
+desktop?.onMoonProgress?.(progress => {
+  if (!ui.moonProgress) return;
+  ui.moonProgress = progress;
+  const bar = document.querySelector('#moon-loader-progress');
+  if (bar && progress.total) { bar.max = progress.total; bar.value = progress.received; }
+});
 desktop?.onClientUpdate?.(status => { clientUpdateEventsSeen++; updateClientState(status); });
 if (typeof desktop?.startupClientUpdate !== 'function') {
   const initialUpdateEvent = clientUpdateEventsSeen;

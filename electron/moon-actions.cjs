@@ -2,11 +2,25 @@ const { randomUUID } = require('node:crypto');
 const { readFile, rename, rm, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const { createMoonSweepersSupport } = require('./moon-sweepers.cjs');
+const { createNexusClient, nexusId, nexusPage } = require('./nexus.cjs');
+const { createMoonPackageStore, digest } = require('./moon-packages.cjs');
 
-function registerMoonActions({ directory, handle, dialog, shell, getWindow, support = createMoonSweepersSupport(), now = Date.now }) {
+function registerMoonActions({ directory, handle, dialog, shell, getWindow, support = createMoonSweepersSupport(), now = Date.now,
+  nexus = createNexusClient(), createStore = createMoonPackageStore }) {
   const settingsFile = path.join(directory, 'moon-sweepers.json');
   let busy = false;
   let pendingUntil = 0;
+  const stores = new Map();
+  function store(gameDir) {
+    if (!stores.has(gameDir)) stores.set(gameDir, createStore({ gameDir, temporaryRoot: path.join(directory, 'nexus-staging') }));
+    return stores.get(gameDir);
+  }
+  async function editable() {
+    const found = await status();
+    if (!found) throw new Error('Choose the Moon Sweepers Steam folder in Settings.');
+    if (found.running || found.launchPending) throw new Error('Close Moon Sweepers before changing its mods.');
+    return found;
+  }
 
   async function savedFolder() {
     try {
@@ -38,6 +52,58 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
   }
 
   handle('moon-status', status);
+  handle('moon-nexus-catalog', options => nexus.catalog(options));
+  handle('moon-nexus-details', modId => nexus.details(nexusId(modId)));
+  handle('moon-nexus-page', (modId, fileId) => shell.openExternal(nexusPage(modId, fileId)));
+  handle('moon-installed', async () => {
+    if (busy) throw new Error('Wait for Moon Sweepers mod changes to finish.');
+    const found = await status();
+    return found ? store(found.gameDir).list() : [];
+  });
+  handle('moon-setup-loader', () => action(async () => {
+    const found = await editable();
+    const managed = await store(found.gameDir).list();
+    if (found.loader !== 'clean' && !managed.some(mod => mod.id === 'loader')) throw new Error('A loader is already installed outside Ember. Keep using it, or remove it before setting up BepInEx here.');
+    await store(found.gameDir).installLoader(progress => {
+      const window = getWindow();
+      if (window && !window.webContents.isDestroyed()) window.webContents.send('modrelay:moon-progress', progress);
+    });
+    return status();
+  }));
+  handle('moon-import-mod', (modId, fileId, layout) => action(async () => {
+    const found = await editable();
+    modId = nexusId(modId); fileId = nexusId(fileId);
+    if (!['bepinex', 'msml'].includes(layout)) throw new Error('Choose the mod’s loader.');
+    if (layout === 'msml' && found.loaderName !== 'MSML') throw new Error('This mod needs MSML. Install MSML before importing it.');
+    const mod = await nexus.details(modId);
+    const file = mod.files.find(file => file.fileId === fileId);
+    if (!file || file.extension !== 'zip') throw new Error('Choose a ZIP file from this mod’s Nexus Files page. Other archive types need manual installation.');
+    const installed = await store(found.gameDir).list();
+    if (!installed.some(mod => mod.id === 'loader') && !found.canLaunchModded) throw new Error('Set up BepInEx before importing Moon Sweepers mods.');
+    // The patcher is a protected part of the game loader; it can also be installed outside Ember.
+    const requirements = mod.requirements.filter(ref => ref.modId !== null && ref.modId !== 9).map(ref => String(ref.modId));
+    const missing = mod.requirements.filter(ref => ref.modId !== null && !(ref.modId === 9 && found.canLaunchModded) && !installed.some(mod => mod.id === String(ref.modId) && mod.enabled));
+    if (missing.length) throw new Error(`Install and enable these requirements first: ${missing.map(ref => ref.name).join(', ')}.`);
+    const selected = await dialog.showOpenDialog(getWindow(), { title: `Import ${mod.name}`, properties: ['openFile'],
+      filters: [{ name: 'Nexus mod archive', extensions: ['zip'] }] });
+    if (selected.canceled) return false;
+    const filename = selected.filePaths[0];
+    const metadata = await require('node:fs/promises').lstat(filename);
+    if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size !== file.size || metadata.size > 1024 ** 3) throw new Error('Choose the original archive for the selected Nexus file version.');
+    await nexus.verifyFile(await digest(filename, 'md5'), modId, fileId);
+    // Recheck after the native picker and network request, before any game files change.
+    await editable();
+    await store(found.gameDir).importArchive(filename, { id: String(modId), name: mod.name, author: mod.author, version: file.version,
+      fileId, layout, icon: mod.icon, requirements });
+    return true;
+  }));
+  handle('moon-change-mod', (id, enabled, remove, includeDependents) => action(async () => {
+    if (typeof id !== 'string' || !/^[1-9][0-9]{0,9}$/.test(id) || typeof enabled !== 'boolean' ||
+      typeof remove !== 'boolean' || typeof includeDependents !== 'boolean') throw new Error('Choose an installed Nexus mod.');
+    const found = await editable();
+    if (id === '9' && !enabled) throw new Error('The Moon Sweepers patcher is required to launch BepInEx mods.');
+    return store(found.gameDir).change(id, enabled, remove, includeDependents);
+  }));
   handle('moon-running-status', async () => withPending(await support.getRunningStatus()));
   handle('choose-moon-game', () => action(async () => {
     const found = await status();

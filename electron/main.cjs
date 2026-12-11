@@ -35,9 +35,10 @@ let startupUpdates;
 let rendererBusy = true;
 let gameWorkBusy = () => false;
 const RELEASES_URL = 'https://github.com/Ember-Mod-Loader/Ember/releases/latest';
+const nexusTestBuild = /-nexus\./.test(app.getVersion());
 
 if (!app.commandLine.hasSwitch('user-data-dir')) {
-  const previousData = path.join(app.getPath('appData'), 'ModRelay');
+  const previousData = path.join(app.getPath('appData'), nexusTestBuild ? 'Ember Nexus Test' : 'ModRelay');
   mkdirSync(previousData, { recursive: true });
   app.setPath('userData', previousData);
 }
@@ -76,7 +77,7 @@ async function serveApp(request) {
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self'",
-      "img-src 'self' data: blob: https://ccdn.thunderstore.io https://cdn.thunderstore.io https://gcdn.thunderstore.io",
+      "img-src 'self' data: blob: https://ccdn.thunderstore.io https://cdn.thunderstore.io https://gcdn.thunderstore.io https://staticdelivery.nexusmods.com",
       "font-src 'self' data:",
       "connect-src 'none'",
       "object-src 'none'",
@@ -281,7 +282,7 @@ if (!app.requestSingleInstanceLock()) {
     const updateAttempts = createUpdateAttempts(path.join(app.getPath('userData'), 'client-update-attempt.json'), { version: app.getVersion() });
     const clientUpdates = createClientUpdates({
       updater: installed ? require('electron-updater').autoUpdater : undefined,
-      version: app.getVersion(), enabled: installed, portable,
+      version: app.getVersion(), enabled: installed, portable, testing: nexusTestBuild,
       publish: status => {
         if (status.status !== 'installing') {
           installingClient = false;

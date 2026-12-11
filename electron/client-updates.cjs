@@ -60,12 +60,12 @@ function bytes(value) {
 }
 
 function createClientUpdates({
-  updater, version, enabled = true, portable = false, publish = () => {},
+  updater, version, enabled = true, portable = false, testing = false, publish = () => {},
   canInstall = () => true, beforeInstall = () => {},
   reserveAutomaticInstall = () => true, releaseAutomaticInstall = () => {},
 } = {}) {
   if (!parseVersion(version)) throw new Error('A valid installed client version is required.');
-  const supported = enabled && !portable;
+  const supported = enabled && !portable && !testing;
   if (supported && (!updater?.on || !updater?.removeListener || !updater?.checkForUpdates || !updater?.quitAndInstall)) {
     throw new Error('The installed client updater is unavailable.');
   }
@@ -77,7 +77,7 @@ function createClientUpdates({
   const listeners = [];
   let state = {
     version, status: supported ? 'idle' : 'unsupported', latestVersion: null, progress: null, installBlocked: false,
-    message: portable
+    message: testing ? 'Nexus test builds are updated manually.' : portable
       ? 'Portable builds use manual updates. Download the latest portable version from GitHub Releases.'
       : !enabled ? 'Automatic updates are available in the installed Windows version of Ember.'
       : 'Ember checks for client updates automatically when it starts.',
