@@ -68,11 +68,27 @@ test('Nexus direct download checks the current account entitlement and is fixed 
   assert.equal(f.calls.at(-1).url, 'https://api.nexusmods.com/v1/games/moonsweepers/mods/9/files/172/download_link.json');
   f.premium(false);
   const before = f.calls.length;
-  await assert.rejects(f.account.downloadLinks(9, 172), /require Nexus Premium/);
+  await assert.rejects(f.account.downloadLinks(9, 172), error => error.code === 'NEXUS_BROWSER_REQUIRED');
   assert.equal(f.calls.length, before + 1);
   await f.account.disconnect();
   assert.deepEqual(await f.account.status(), { configured: false });
   await assert.rejects(f.account.downloadLinks(9, 172), /Connect your Nexus/);
+});
+
+test('Nexus free downloads redeem website approval only for the connected user and selected file', async t => {
+  const f = await fixture(t);
+  f.premium(false);
+  await f.account.connect(TEST_KEY);
+  const approval = { modId: 9, fileId: 172, userId: 100, key: 'test-site-approval', expires: Math.floor(Date.now() / 1000) + 600 };
+  await f.account.downloadLinks(9, 172, false, approval);
+  const request = new URL(f.calls.at(-1).url);
+  assert.equal(request.pathname, '/v1/games/moonsweepers/mods/9/files/172/download_link.json');
+  assert.equal(request.searchParams.get('key'), approval.key);
+  assert.equal(request.searchParams.get('expires'), String(approval.expires));
+  assert.equal(request.href.includes(TEST_KEY), false);
+  await assert.rejects(f.account.downloadLinks(9, 172, false, { ...approval, userId: 999 }), /same account/);
+  await assert.rejects(f.account.downloadLinks(9, 172, false, { ...approval, fileId: 999 }), /same account/);
+  await assert.rejects(f.account.downloadLinks(9, 172, false, { ...approval, expires: 1 }), /same account/);
 });
 
 test('Nexus account refuses unreadable encrypted data and linked credential files', async t => {

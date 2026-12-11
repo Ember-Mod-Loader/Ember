@@ -199,7 +199,7 @@ test('Moon direct downloads use backend credentials, verify before deployment an
     createStore: () => ({ list: async () => [], importArchive: async (file, info) => { assert.equal(await readFile(file, 'utf8'), 'archive'); assert.equal(info.version, '2.5'); calls.push('installed'); } }),
   });
   assert.equal(await handlers.get('moon-download-mod')(10, 30, 'bepinex'), true);
-  assert.deepEqual(calls, [[10, 30, false], 'downloaded', 'verified', 'installed']);
+  assert.deepEqual(calls, [[10, 30, false, undefined], 'downloaded', 'verified', 'installed']);
   await assert.rejects(readFile(archive), /ENOENT/);
   deny = true;
   await assert.rejects(handlers.get('moon-download-mod')(10, 30, 'bepinex'), /Nexus permission required/);

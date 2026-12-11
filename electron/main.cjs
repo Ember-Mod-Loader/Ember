@@ -9,6 +9,7 @@ const { createPackageCache } = require('./packages.cjs');
 const { registerGameActions } = require('./game-actions.cjs');
 const { registerMoonActions } = require('./moon-actions.cjs');
 const { createNexusAccount } = require('./nexus-account.cjs');
+const { createNexusProtocolClient } = require('./nexus-links.cjs');
 const { createDownloadHistory } = require('./download-history.cjs');
 const { createSharingClient } = require('./sharing.cjs');
 const { createClientUpdates } = require('./client-updates.cjs');
@@ -37,6 +38,14 @@ let rendererBusy = true;
 let gameWorkBusy = () => false;
 const RELEASES_URL = 'https://github.com/Ember-Mod-Loader/Ember/releases/latest';
 const nexusTestBuild = /-nexus\./.test(app.getVersion());
+let moonNexusActions;
+const nexusLaunchInbox = [];
+function receiveNexusArguments(args) {
+  for (const value of args.filter(value => typeof value === 'string' && /^nxm:/i.test(value))) {
+    if (moonNexusActions) void moonNexusActions.receiveNxm(value).catch(() => {});
+    else if (nexusLaunchInbox.length < 8) nexusLaunchInbox.push(value);
+  }
+}
 
 if (!app.commandLine.hasSwitch('user-data-dir')) {
   const previousData = path.join(app.getPath('appData'), nexusTestBuild ? 'Ember Nexus Test' : 'ModRelay');
@@ -228,7 +237,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.setAppUserModelId('com.modrelay.desktop');
-  app.on('second-instance', () => {
+  receiveNexusArguments(process.argv);
+  app.on('open-url', (event, value) => { event.preventDefault(); receiveNexusArguments([value]); });
+  app.on('second-instance', (_event, argv) => {
+    receiveNexusArguments(argv);
     if (quitCoordinator?.requestRelaunch()) return;
     if (window?.isMinimized()) window.restore();
     window?.focus();
@@ -251,7 +263,11 @@ if (!app.requestSingleInstanceLock()) {
     const moonActions = registerMoonActions({
       directory: app.getPath('userData'), handle, dialog, shell, getWindow: () => window,
       account: createNexusAccount({ directory: app.getPath('userData'), safeStorage }),
+      nexusProtocol: createNexusProtocolClient({ app, appPath: process.defaultApp ? path.resolve(__dirname, '..') : undefined,
+        portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR || process.env.PORTABLE_EXECUTABLE_FILE) }),
     });
+    moonNexusActions = moonActions;
+    receiveNexusArguments(nexusLaunchInbox.splice(0));
     gameWorkBusy = () => gameActions.isBusy() || moonActions.isBusy();
     let presenceLease = null;
     try {

@@ -49,8 +49,9 @@ function createNexusAccount({ directory, safeStorage, fetch: fetchApi = globalTh
     const user = await request('users/validate.json', apiKey);
     if (!Number.isSafeInteger(user.user_id) || user.user_id < 1 || typeof user.name !== 'string') throw new Error('Nexus could not verify this account.');
     // Only the public name and download entitlement cross the renderer boundary.
-    return { name: user.name.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 100), premium: user.is_premium === true };
+    return { name: user.name.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 100), premium: user.is_premium === true, userId: user.user_id };
   }
+  const publicAccount = value => ({ configured: true, name: value.name, premium: value.premium });
   async function exclusive(task) {
     if (changing) throw new Error('Wait for the Nexus connection to finish.');
     changing = true;
@@ -67,7 +68,7 @@ function createNexusAccount({ directory, safeStorage, fetch: fetchApi = globalTh
       finally { await rm(temporary, { force: true }).catch(() => {}); }
       generation++;
       account = verified;
-      return { configured: true, ...verified };
+      return publicAccount(verified);
     });
   }
   async function status(refresh = false) {
@@ -79,12 +80,12 @@ function createNexusAccount({ directory, safeStorage, fetch: fetchApi = globalTh
       if (current !== generation) return status();
       account = verified;
     }
-    return { configured: true, ...account };
+    return publicAccount(account);
   }
   async function disconnect() {
     return exclusive(async () => { await rm(filename, { force: true }); generation++; account = null; return { configured: false }; });
   }
-  async function downloadLinks(modId, fileId, directDownloadEnabled = false) {
+  async function downloadLinks(modId, fileId, directDownloadEnabled = false, approval) {
     modId = nexusId(modId); fileId = nexusId(fileId);
     if (changing) throw new Error('Wait for the Nexus connection to finish.');
     const current = generation;
@@ -93,8 +94,17 @@ function createNexusAccount({ directory, safeStorage, fetch: fetchApi = globalTh
     const verified = await validate(apiKey);
     if (current !== generation) throw new Error('Your Nexus connection changed. Try again.');
     account = verified;
-    if (!verified.premium && directDownloadEnabled !== true) throw new Error('Direct downloads require Nexus Premium for this mod. Use Download on Nexus and import the archive with a free account.');
-    const links = await request(`games/moonsweepers/mods/${modId}/files/${fileId}/download_link.json`, apiKey);
+    let suffix = '';
+    if (approval) {
+      if (approval.modId !== modId || approval.fileId !== fileId || approval.userId !== verified.userId || typeof approval.key !== 'string' ||
+        !approval.key || approval.key.length > 2048 || !Number.isSafeInteger(approval.expires) || approval.expires * 1000 <= Date.now()) throw new Error('Approve this file on Nexus using the same account connected to Ember.');
+      suffix = `?${new URLSearchParams({ key: approval.key, expires: String(approval.expires) })}`;
+    } else if (!verified.premium && directDownloadEnabled !== true) {
+      const error = new Error('Approve this download on Nexus first.');
+      error.code = 'NEXUS_BROWSER_REQUIRED';
+      throw error;
+    }
+    const links = await request(`games/moonsweepers/mods/${modId}/files/${fileId}/download_link.json${suffix}`, apiKey);
     if (!Array.isArray(links) || !links.length || links.length > 30 || links.some(link => typeof link.URI !== 'string')) throw new Error('Nexus did not return a download for this file.');
     if (current !== generation) throw new Error('Your Nexus connection changed. Try again.');
     return links.map(link => link.URI);

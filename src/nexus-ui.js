@@ -10,7 +10,17 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
   }
 
   function notice() {
-    return `<div class="nexus-notice"><span>${icon('info', 18)}<span>${ui.nexusAccount?.premium ? 'Nexus connected · Direct downloads available' : 'Connect Nexus for account downloads, or download and import a ZIP.'}</span></span><div>${button(ui.nexusAccount?.configured ? 'Nexus account' : 'Connect Nexus', 'users', 'nexus-account', { style: 'small' })}${!ui.gameStatus?.canLaunchModded ? button('Set up BepInEx', 'settings', 'moon-setup', { style: 'small' }) : ''}</div></div>`;
+    return `${browserWaiting()}<div class="nexus-notice"><span>${icon('info', 18)}<span>${ui.nexusAccount?.premium ? 'Nexus connected · Direct downloads available' : ui.nexusAccount?.configured ? 'Nexus connected · Approve free downloads on Nexus' : 'Connect Nexus to download mods with Ember.'}</span></span><div>${button(ui.nexusAccount?.configured ? 'Nexus account' : 'Connect Nexus', 'users', 'nexus-account', { style: 'small' })}${!ui.gameStatus?.canLaunchModded ? button('Set up BepInEx', 'settings', 'moon-setup', { style: 'small' }) : ''}</div></div>`;
+  }
+
+  function browserWaiting() {
+    const state = ui.nexusBrowser;
+    if (!state || !['waiting', 'handler-required', 'manual-required'].includes(state.phase)) return '';
+    return `<section class="settings-panel nexus-browser-wait" role="status"><h2>${state.manual ? 'Download' : 'Approve'} ${esc(state.name)} on Nexus</h2><p class="muted">${state.manual ? 'The author has disabled mod manager downloads for this file. Download its ZIP on Nexus, then import it here.' : 'Choose <strong>Mod Manager Download</strong>, then <strong>Slow download</strong>, and allow your browser to open Ember. Keep Ember open; the download and installation will continue here.'}</p><div class="game-actions">${state.phase === 'handler-required' ? button('Connect download links', 'download', 'nexus-handler-dialog') : button('Open Nexus', 'diagonal', 'nexus-browser-open')}${button('Import a ZIP instead', 'file', 'nexus-browser-import')}${button('Cancel', null, 'nexus-browser-cancel')}</div></section>`;
+  }
+
+  function handlerDialog() {
+    return `${dialogHeader('Use Ember for Nexus downloads?')}<div class="dialog-form"><p>Nexus approvals use download links that Windows sends to your chosen mod manager.</p><p>Your current handler is <strong>${esc(ui.nexusBrowser?.previousHandler || 'another app')}</strong>. Choosing Ember changes that default for all Nexus games. This test build accepts Moon Sweepers only.</p></div><div class="dialog-footer">${button('Cancel', null, 'close-dialog')}${button('Use Ember', 'check', 'nexus-enable-links', { style: 'primary' })}</div>`;
   }
 
   function accountPanel() {
@@ -24,7 +34,7 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
       <form id="dialog-form" class="dialog-form" autocomplete="off">
         <label for="nexus-api-key">${account?.configured ? 'Replace API key' : 'Personal API key'}<input id="nexus-api-key" class="field" name="nexusApiKey" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="2048" required data-initial-focus></label>
         <p class="muted">Your key is encrypted with Windows protection and saved only on this laptop.</p>
-        <p class="muted">Nexus Premium enables direct downloads. Free accounts can download on Nexus and import the archive.</p>
+        <p class="muted">Premium enables direct downloads. Free accounts approve each download on Nexus, then Ember downloads and installs it.</p>
         <p class="form-error" role="alert" hidden></p>
         <div class="nexus-account-links">${button('Find my API key', 'diagonal', 'nexus-key-page')}${account?.configured ? button('Disconnect', null, 'nexus-disconnect') : ''}</div>
         <div class="dialog-footer">${button('Cancel', null, 'close-dialog')}<button type="submit" class="button primary">${account?.configured ? 'Save new key' : 'Connect account'}</button></div>
@@ -40,7 +50,7 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
 
   function library(searchField) {
     const mods = (ui.moonMods ?? []).filter(mod => [mod.name, mod.author].join(' ').toLowerCase().includes(ui.query.toLowerCase()));
-    return `<div class="section-heading"><h1>Installed mods</h1>${button('Browse mods', 'plus', 'navigate', { id: 'browse' })}</div>
+    return `${browserWaiting()}<div class="section-heading"><h1>Installed mods</h1>${button('Browse mods', 'plus', 'navigate', { id: 'browse' })}</div>
       <div class="catalog-controls">${searchField('Search installed mods…')}</div>
       <p class="nexus-library-note">Moon Sweepers uses the mod setup in your game folder. Mods installed outside Ember stay under your control.</p>
       ${ui.moonError ? `<p class="form-error" role="alert">${esc(ui.moonError)}</p>${button('Try again', 'refresh', 'moon-refresh')}` : ''}
@@ -79,5 +89,5 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
       ${!ui.gameStatus?.canLaunchModded && !ui.moonMods?.some(entry => entry.id === 'loader') ? button('Set up BepInEx', 'settings', 'moon-setup') : ''}
     </div><div class="dialog-footer">${button('Download on Nexus', 'diagonal', 'nexus-download-page', { id: String(mod.modId), disabled: !mod.files.length })}${button(installed ? 'Import update' : 'Import archive', 'download', 'nexus-import', { id: String(mod.modId), disabled: ui.gameBusy || !mod.files.length || missing.length > 0 || ui.gameStatus?.running || ui.gameStatus?.launchPending })}${button(installed ? 'Download update' : 'Download and install', 'download', 'nexus-download', { id: String(mod.modId), style: 'primary', disabled: ui.gameBusy || !mod.files.length || missing.length > 0 || ui.gameStatus?.running || ui.gameStatus?.launchPending })}</div>`;
   }
-  return { card, notice, library, setup, details, accountPanel, accountDialog, transfer };
+  return { card, notice, library, setup, details, accountPanel, accountDialog, transfer, browserWaiting, handlerDialog };
 }

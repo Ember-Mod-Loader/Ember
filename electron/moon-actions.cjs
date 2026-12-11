@@ -5,13 +5,86 @@ const { createMoonSweepersSupport } = require('./moon-sweepers.cjs');
 const { createNexusClient, nexusId, nexusPage } = require('./nexus.cjs');
 const { createMoonPackageStore, digest } = require('./moon-packages.cjs');
 const { downloadNexusArchive } = require('./nexus-download.cjs');
+const { parseNexusLink, nexusManagerPage } = require('./nexus-links.cjs');
 
 function registerMoonActions({ directory, handle, dialog, shell, getWindow, support = createMoonSweepersSupport(), now = Date.now,
-  nexus = createNexusClient(), createStore = createMoonPackageStore, account, transfer = downloadNexusArchive }) {
+  nexus = createNexusClient(), createStore = createMoonPackageStore, account, transfer = downloadNexusArchive, nexusProtocol }) {
   const settingsFile = path.join(directory, 'moon-sweepers.json');
   let busy = false;
   let pendingUntil = 0;
   const stores = new Map();
+  const waiting = new Map();
+  const approvals = [];
+  let draining = false;
+  let browserState = { phase: 'idle' };
+  const requestKey = (modId, fileId) => `${modId}/${fileId}`;
+  function publishBrowser(state) {
+    browserState = state;
+    const window = getWindow();
+    if (window?.webContents && !window.webContents.isDestroyed()) window.webContents.send('modrelay:moon-nexus-browser', state);
+    return state;
+  }
+  function removeWaiting(request) {
+    clearTimeout(request.timer);
+    waiting.delete(requestKey(request.modId, request.fileId));
+  }
+  async function openBrowser(request, enable = false) {
+    if (request.public.manual) {
+      await shell.openExternal(nexusPage(request.modId, request.fileId));
+      return publishBrowser({ ...request.public, phase: 'manual-required' });
+    }
+    const protocol = nexusProtocol?.status();
+    if (!protocol?.available) throw new Error('Install the test client to receive approved Nexus downloads, or import a ZIP downloaded from Nexus.');
+    if (!protocol.owned) {
+      if (protocol.previousHandler && !enable) return publishBrowser({ ...request.public, phase: 'handler-required', previousHandler: protocol.previousHandler.slice(0, 120) });
+      nexusProtocol.enable();
+    }
+    await shell.openExternal(nexusManagerPage(request.modId, request.fileId));
+    return publishBrowser({ ...request.public, phase: 'waiting' });
+  }
+  async function startBrowserDownload(modId, fileId, layout) {
+    const mod = await nexus.details(modId);
+    const id = requestKey(modId, fileId);
+    if (waiting.has(id)) return { browser: true, state: await openBrowser(waiting.get(id)) };
+    if (waiting.size >= 8) throw new Error('Finish or cancel a waiting Nexus download before starting another.');
+    const request = { modId, fileId, layout, receiving: false, public: { modId, fileId, name: mod.name, manual: mod.supportsManager === false } };
+    request.timer = setTimeout(() => {
+      if (request.receiving) return;
+      removeWaiting(request);
+      publishBrowser({ ...request.public, phase: 'error', message: 'Nexus approval timed out. Click Download again.' });
+    }, 15 * 60_000);
+    request.timer.unref?.();
+    waiting.set(id, request);
+    try { return { browser: true, state: await openBrowser(request) }; }
+    catch (error) { removeWaiting(request); throw error; }
+  }
+  async function drainApprovals() {
+    if (busy || draining || !approvals.length) return;
+    const item = approvals.shift();
+    draining = true;
+    publishBrowser({ ...item.request.public, phase: 'processing' });
+    try {
+      await action(() => installMod(item.request.modId, item.request.fileId, item.request.layout, true, item.approval));
+      publishBrowser({ ...item.request.public, phase: 'complete' });
+      item.resolve(true);
+    } catch (error) {
+      publishBrowser({ ...item.request.public, phase: 'error', message: error.message });
+      item.reject(error);
+    } finally { removeWaiting(item.request); draining = false; void drainApprovals(); }
+  }
+  async function receiveNxm(value) {
+    try {
+      const approval = parseNexusLink(value, now());
+      const request = waiting.get(requestKey(approval.modId, approval.fileId));
+      if (!request) throw new Error('Start this Moon Sweepers download in Ember first, then approve it on Nexus. Keep Ember open while approving.');
+      if (request.receiving) return false;
+      request.receiving = true;
+      return await new Promise((resolve, reject) => { approvals.push({ request, approval, resolve, reject }); void drainApprovals(); });
+    } catch (error) {
+      if (browserState.phase !== 'error') publishBrowser({ phase: 'error', message: error.message });
+      throw error;
+    }
+  }
   function store(gameDir) {
     if (!stores.has(gameDir)) stores.set(gameDir, createStore({ gameDir, temporaryRoot: path.join(directory, 'nexus-staging'),
       assertEditable: async () => {
@@ -53,10 +126,29 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
   async function action(task) {
     if (busy) throw new Error('Moon Sweepers is already being prepared.');
     busy = true;
-    try { return await task(); } finally { busy = false; }
+    try { return await task(); } finally { busy = false; void drainApprovals(); }
   }
 
   handle('moon-status', status);
+  handle('moon-nexus-browser-state', () => browserState);
+  handle('moon-enable-nexus-links', async () => {
+    const request = waiting.get(requestKey(browserState.modId, browserState.fileId));
+    if (!request) throw new Error('Start the Nexus download again.');
+    return openBrowser(request, true);
+  });
+  handle('moon-reopen-nexus-download', (modId, fileId) => {
+    const request = waiting.get(requestKey(nexusId(modId), nexusId(fileId)));
+    if (!request || request.receiving) throw new Error('Start the Nexus download again.');
+    return openBrowser(request);
+  });
+  handle('moon-cancel-nexus-download', (modId, fileId) => {
+    const request = waiting.get(requestKey(nexusId(modId), nexusId(fileId)));
+    if (!request) return false;
+    if (request.receiving) throw new Error('The approved download is already being installed.');
+    removeWaiting(request);
+    publishBrowser({ ...request.public, phase: 'cancelled' });
+    return true;
+  });
   handle('moon-nexus-account', () => account?.status() ?? { configured: false });
   handle('moon-nexus-connect', key => {
     if (!account) throw new Error('Nexus account connections are unavailable in this build.');
@@ -85,7 +177,7 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
     });
     return status();
   }));
-  async function installMod(modId, fileId, layout, download = false) {
+  async function installMod(modId, fileId, layout, download = false, approval) {
     const found = await editable();
     modId = nexusId(modId); fileId = nexusId(fileId);
     if (!['bepinex', 'msml'].includes(layout)) throw new Error('Choose the mod’s loader.');
@@ -108,7 +200,7 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
     try {
     if (download) {
       if (!account) throw new Error('Connect your Nexus account in Settings first.');
-      const urls = await account.downloadLinks(modId, fileId, mod.directDownloadEnabled === true);
+      const urls = await account.downloadLinks(modId, fileId, mod.directDownloadEnabled === true, approval);
       const staging = path.join(directory, 'nexus-staging');
       await mkdir(staging, { recursive: true });
       filename = path.join(staging, `download-${randomUUID()}.zip`);
@@ -134,8 +226,19 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
       if (downloaded) { await rm(filename, { force: true }).catch(() => {}); report({ phase: 'idle' }); }
     }
   }
-  handle('moon-import-mod', (modId, fileId, layout) => action(() => installMod(modId, fileId, layout)));
-  handle('moon-download-mod', (modId, fileId, layout) => action(() => installMod(modId, fileId, layout, true)));
+  handle('moon-import-mod', (modId, fileId, layout) => action(async () => {
+    const installed = await installMod(modId, fileId, layout);
+    const request = waiting.get(requestKey(modId, fileId));
+    if (installed && request && !request.receiving) { removeWaiting(request); publishBrowser({ ...request.public, phase: 'cancelled' }); }
+    return installed;
+  }));
+  handle('moon-download-mod', (modId, fileId, layout) => action(async () => {
+    try { return await installMod(modId, fileId, layout, true); }
+    catch (error) {
+      if (error.code !== 'NEXUS_BROWSER_REQUIRED') throw error;
+      return startBrowserDownload(nexusId(modId), nexusId(fileId), layout);
+    }
+  }));
   handle('moon-change-mod', (id, enabled, remove, includeDependents) => action(async () => {
     if (typeof id !== 'string' || !/^[1-9][0-9]{0,9}$/.test(id) || typeof enabled !== 'boolean' ||
       typeof remove !== 'boolean' || typeof includeDependents !== 'boolean') throw new Error('Choose an installed Nexus mod.');
@@ -177,7 +280,7 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
     if (error) throw new Error('Could not open the Moon Sweepers mod folder.');
   });
   handle('open-moon-source', kind => shell.openExternal(support.externalUrl(kind)));
-  return { isBusy: () => busy || pendingUntil > now() || account?.isBusy() === true };
+  return { receiveNxm, isBusy: () => busy || waiting.size > 0 || draining || pendingUntil > now() || account?.isBusy() === true };
 }
 
 module.exports = { registerMoonActions };

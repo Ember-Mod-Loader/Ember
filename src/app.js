@@ -83,7 +83,7 @@ const pageLabel = page => pages[page][0];
 const nativeLaunchSupported = () => manager.live && availableGames.some(game => game.id === manager.game.id);
 const gameIsActive = () => Boolean(ui.gameStatus?.running || ui.gameStatus?.launchPending);
 function launchPresentation() {
-  if (ui.gameBusy) return { label: 'Please wait…', symbol: 'clock', disabled: true };
+  if (ui.gameBusy || ui.nexusBrowserWorking) return { label: 'Please wait…', symbol: 'clock', disabled: true };
   if (ui.gameStatus?.running) return { label: 'Running', symbol: 'check', disabled: true };
   if (ui.gameStatus?.launchPending) return { label: 'Starting…', symbol: 'clock', disabled: true };
   if (ui.gameStatus?.statusError) return { label: 'Checking game…', symbol: 'clock', disabled: true };
@@ -623,7 +623,7 @@ function finishDownload(context, error, profile) {
 function settingsPage() {
   const settings = manager.state.settings;
   return `${heading('WORKSPACE', 'Settings', 'Manage your game setup and app preferences.')}
-    ${manager.game.external ? nexusViews.accountPanel() : ''}
+    ${manager.game.external ? nexusViews.browserWaiting() + nexusViews.accountPanel() : ''}
     ${nativeLaunchSupported() ? gameSetupPanel() : ''}
     <section class="settings-panel"><h2>Preferences</h2>
       <div class="settings-row"><div><strong>Wallpaper</strong><p>${esc(WALLPAPERS.find(item => item.id === settings.wallpaper)?.name)} · Choose Ember’s background.</p></div>${button('Wallpapers', null, 'wallpapers')}</div>
@@ -694,6 +694,7 @@ function renderDialog() {
   dialog.classList.toggle('dependency-dialog', ['toggle-dependencies', 'remove-dependencies'].includes(type));
   dialog.classList.toggle('wallpaper-dialog', type === 'wallpapers');
   switch (type) {
+    case 'nexus-handler': dialog.innerHTML = nexusViews.handlerDialog(); break;
     case 'nexus-account': dialog.innerHTML = nexusViews.accountDialog(); break;
     case 'moon-setup': dialog.innerHTML = nexusViews.setup(); break;
     case 'nexus-mod': dialog.innerHTML = nexusViews.details(); break;
@@ -953,6 +954,26 @@ async function loadNexusAccount() {
   catch (error) { ui.nexusAccountError = errorMessage(error); }
 }
 
+async function loadNexusBrowser() {
+  if (desktop?.nexusBrowserState) ui.nexusBrowser = await desktop.nexusBrowserState();
+}
+
+function updateNexusBrowser(state) {
+  ui.nexusBrowser = state;
+  if (state.phase === 'processing') {
+    ui.nexusBrowserWorking = true;
+    ui.moonTransfer = { phase: 'downloading', name: state.name, received: 0, total: null };
+  } else if (['complete', 'error', 'cancelled'].includes(state.phase)) {
+    if (ui.nexusBrowserWorking) ui.moonTransfer = null;
+    ui.nexusBrowserWorking = false;
+    if (state.phase === 'error') notify(state.message || 'The Nexus download could not finish.', true);
+    if (manager.game.external) void loadGameStatus().then(() => {
+      if (state.phase === 'complete' && manager.game.external) { navigate('library'); notify(`${state.name} downloaded and installed.`); }
+    });
+  }
+  if (manager.game.external) render();
+}
+
 async function showNexusDetails(modId) {
   const request = { modId: Number(modId), loading: true };
   ui.nexusDetail = request;
@@ -964,7 +985,7 @@ async function showNexusDetails(modId) {
 }
 
 async function downloadNexusMod(modId, fileId, layout, name) {
-  if (!manager.game.external) return;
+  if (!manager.game.external || ui.nexusBrowserWorking) return;
   const gameId = manager.game.id;
   if (!ui.nexusAccount?.configured) {
     await loadNexusAccount();
@@ -975,7 +996,11 @@ async function downloadNexusMod(modId, fileId, layout, name) {
   let installed;
   try { installed = await gameTask(() => desktop.moonDownloadMod(Number(modId), fileId, layout)); }
   finally { ui.moonTransfer = null; await loadGameStatus(); }
-  if (installed && manager.game.id === gameId) { navigate('library'); notify('Mod downloaded and installed.'); }
+  if (installed?.browser && manager.game.id === gameId) {
+    ui.nexusBrowser = installed.state;
+    render();
+    if (installed.state.phase === 'handler-required') openDialog('nexus-handler');
+  } else if (installed === true && manager.game.id === gameId) { navigate('library'); notify('Mod downloaded and installed.'); }
 }
 
 async function downloadNexusCard(modId) {
@@ -1015,7 +1040,7 @@ async function loadGameStatus() {
   if (gameId !== manager.game.id || request !== gameStatusRequestNumber) return;
   ui.gameStatus = status;
   if (manager.game.external && !ui.gameBusy) {
-    const results = await Promise.allSettled([loadMoonInstalled(gameId), loadNexusAccount()]);
+    const results = await Promise.allSettled([loadMoonInstalled(gameId), loadNexusAccount(), loadNexusBrowser()]);
     for (const result of results) if (result.status === 'rejected') ui.moonError = errorMessage(result.reason);
   }
   if (gameId !== manager.game.id || request !== gameStatusRequestNumber) return;
@@ -1058,7 +1083,7 @@ function enabledRefs() {
 }
 
 async function gameTask(task, success) {
-  if (ui.gameBusy) return;
+  if (ui.gameBusy || ui.nexusBrowserWorking) return;
   closeDialog();
   ui.gameBusy = true;
   render();
@@ -1460,6 +1485,16 @@ async function handleAction(action, id) {
     case 'moon-setup': openDialog('moon-setup'); break;
     case 'nexus-account': await loadNexusAccount(); openDialog('nexus-account'); break;
     case 'nexus-key-page': await desktop.nexusKeyPage(); break;
+    case 'nexus-handler-dialog': openDialog('nexus-handler'); break;
+    case 'nexus-enable-links':
+      ui.nexusBrowser = await desktop.nexusEnableLinks();
+      closeDialog(); render(); break;
+    case 'nexus-browser-open':
+      ui.nexusBrowser = await desktop.nexusReopenDownload(ui.nexusBrowser.modId, ui.nexusBrowser.fileId);
+      if (ui.nexusBrowser.phase === 'handler-required') openDialog('nexus-handler');
+      render(); break;
+    case 'nexus-browser-cancel': await desktop.nexusCancelDownload(ui.nexusBrowser.modId, ui.nexusBrowser.fileId); break;
+    case 'nexus-browser-import': await showNexusDetails(ui.nexusBrowser.modId); break;
     case 'nexus-disconnect':
       ui.nexusAccount = await desktop.nexusDisconnect();
       ui.nexusAccountError = '';
@@ -2120,8 +2155,11 @@ function updateWindowState(state) {
 desktop?.onWindowState?.(updateWindowState);
 desktop?.windowState?.().then(updateWindowState);
 desktop?.onDownloadProgress?.(updateDownloadRecord);
+desktop?.onNexusBrowser?.(updateNexusBrowser);
 desktop?.onMoonTransfer?.(progress => {
-  if (!ui.moonTransfer || progress.phase === 'idle') return;
+  if (progress.phase === 'idle') return;
+  if (!ui.moonTransfer && !ui.nexusBrowserWorking) return;
+  if (!ui.moonTransfer) ui.moonTransfer = { ...progress };
   const changedPhase = ui.moonTransfer.phase !== progress.phase;
   ui.moonTransfer = progress;
   if (changedPhase || !document.querySelector('#nexus-transfer-progress')) { render(); return; }
