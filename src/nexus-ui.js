@@ -5,7 +5,7 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
       <div class="mod-card-top"><button type="button" class="mod-link" data-action="nexus-details" data-id="${mod.modId}">${modArt(mod)}<span class="mod-identity"><strong>${esc(mod.name)}</strong><small>by ${esc(mod.author)}</small></span></button></div>
       ${modLabels(mod)}<p class="mod-description">${esc(mod.description)}</p>
       <div class="mod-card-bottom"><div class="mod-stats"><span class="downloads" title="${mod.downloads.toLocaleString()} downloads">${icon('download', 14)} ${compactNumber.format(mod.downloads)}</span><span class="mod-updated">${updateDate(mod.updatedAt)}</span></div>
-        ${button(installed ? 'Installed' : 'View files', installed ? 'check' : 'download', 'nexus-details', { id: String(mod.modId), style: installed ? 'small installed' : 'small outline-purple' })}
+        ${button(installed ? 'Installed' : ui.nexusCardPending === String(mod.modId) ? 'Loading…' : 'Download', installed ? 'check' : 'download', installed ? 'nexus-details' : 'nexus-card-download', { id: String(mod.modId), style: installed ? 'small installed' : 'small outline-purple', disabled: !installed && (ui.gameBusy || Boolean(ui.nexusCardPending) || ui.gameStatus?.running || ui.gameStatus?.launchPending) })}
       </div></article>`;
   }
 
@@ -67,7 +67,6 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
     if (!request || request.loading) return `${dialogHeader('Nexus mod')}<div class="dialog-form"><p role="status">Loading…</p></div>`;
     if (request.error) return `${dialogHeader('Nexus mod')}<div class="dialog-form"><p class="form-error" role="alert">${esc(request.error)}</p></div><div class="dialog-footer">${button('Close', null, 'close-dialog')}${button('Try again', 'refresh', 'nexus-details', { id: String(request.modId) })}</div>`;
     const mod = request.mod;
-    const direct = ui.nexusAccount?.configured && (ui.nexusAccount.premium || mod.directDownloadEnabled);
     const installed = ui.moonMods?.find(entry => entry.id === String(mod.modId));
     const missing = mod.requirements.filter(ref => ref.modId !== null && !(ref.modId === 9 && ui.gameStatus?.canLaunchModded) && !ui.moonMods?.some(entry => entry.id === String(ref.modId) && entry.enabled));
     return `${dialogHeader(mod.name, `by ${mod.author}`)}<div class="dialog-form nexus-mod-details">
@@ -75,10 +74,10 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
       ${mod.requirements.length ? `<h3>Requirements</h3><ul class="nexus-requirements">${mod.requirements.map(ref => `<li><span>${esc(ref.name)}${ref.notes ? `<small>${esc(ref.notes)}</small>` : ''}</span>${ref.modId !== null ? button('View', 'chevron', 'nexus-details', { id: String(ref.modId), style: 'small' }) : ''}</li>`).join('')}</ul>` : ''}
       <h3>Choose a file</h3>${mod.files.length ? `<label class="sr-only" for="nexus-file">Mod file</label><select id="nexus-file" class="field">${mod.files.map(file => `<option value="${file.fileId}"${file.fileId === installed?.fileId ? ' selected' : ''}>${esc(file.name)} · v${esc(file.version)}${file.extension !== 'zip' ? ' · Install manually' : ''}</option>`).join('')}</select>` : '<p>No current files are available.</p>'}
       ${ui.gameStatus?.loaderName === 'MSML' ? '<label>Install as<select id="nexus-layout" class="field"><option value="msml">MSML mod</option><option value="bepinex">BepInEx plugin</option></select></label>' : ''}
-      <p class="muted">${direct ? 'Download and install directly with your connected Nexus account, or import an archive you already have.' : 'Use “Download on Nexus,” choose Manual download, then come back and import the original ZIP.'} Check the author’s instructions for any extra steps.</p>
+      <p class="muted">Download and install in Ember using your Nexus account, or import a ZIP you already have. Nexus may require Premium for this file. Check the author’s instructions for any extra steps.</p>
       ${missing.length ? `<p class="nexus-warning">Install the requirements listed above first: ${missing.map(ref => esc(ref.name)).join(', ')}.</p>` : ''}
       ${!ui.gameStatus?.canLaunchModded && !ui.moonMods?.some(entry => entry.id === 'loader') ? button('Set up BepInEx', 'settings', 'moon-setup') : ''}
-    </div><div class="dialog-footer">${button('Download on Nexus', 'diagonal', 'nexus-download-page', { id: String(mod.modId), disabled: !mod.files.length })}${button(installed ? 'Import update' : 'Import archive', 'download', 'nexus-import', { id: String(mod.modId), style: direct ? '' : 'primary', disabled: ui.gameBusy || !mod.files.length || missing.length > 0 || ui.gameStatus?.running || ui.gameStatus?.launchPending })}${direct ? button(installed ? 'Download update' : 'Download and install', 'download', 'nexus-download', { id: String(mod.modId), style: 'primary', disabled: ui.gameBusy || !mod.files.length || missing.length > 0 || ui.gameStatus?.running || ui.gameStatus?.launchPending }) : ''}</div>`;
+    </div><div class="dialog-footer">${button('Download on Nexus', 'diagonal', 'nexus-download-page', { id: String(mod.modId), disabled: !mod.files.length })}${button(installed ? 'Import update' : 'Import archive', 'download', 'nexus-import', { id: String(mod.modId), disabled: ui.gameBusy || !mod.files.length || missing.length > 0 || ui.gameStatus?.running || ui.gameStatus?.launchPending })}${button(installed ? 'Download update' : 'Download and install', 'download', 'nexus-download', { id: String(mod.modId), style: 'primary', disabled: ui.gameBusy || !mod.files.length || missing.length > 0 || ui.gameStatus?.running || ui.gameStatus?.launchPending })}</div>`;
   }
   return { card, notice, library, setup, details, accountPanel, accountDialog, transfer };
 }

@@ -4,6 +4,8 @@ This build adds the Moon Sweepers Nexus catalog, BepInEx setup, verified ZIP imp
 
 The second test build adds **Connect Nexus** in the catalog and **Settings → Nexus Mods**. Enter your personal API key there, on your own device. Windows encrypts the saved key, and Disconnect removes it. Account checks return only your display name and download entitlement to the UI.
 
+The third test build puts a **Download** button on each catalog card. With one main ZIP file and requirements already installed, it starts the in-app download directly. Packages with multiple files or unmet requirements open the file and requirements view first. Mod titles still open details, and installed packages keep their Installed button.
+
 Connected Premium accounts get a **Download and install** button on supported ZIP files. Ember downloads the selected archive, verifies it with Nexus, installs it and clears the temporary download. Free accounts still use the website download and archive import flow, except for mods Nexus explicitly allows to download directly. A personal API key does not upgrade an account's download permissions.
 
 The test app is named **Ember Nexus Test**. Its installation and app preferences are separate from Ember, and it does not install stable client updates. Moon Sweepers mod files are shared in the game's folder, so close the game and other mod managers before changing them.

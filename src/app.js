@@ -963,6 +963,41 @@ async function showNexusDetails(modId) {
   if (ui.nexusDetail === request && ui.dialog?.type === 'nexus-mod') renderDialog();
 }
 
+async function downloadNexusMod(modId, fileId, layout, name) {
+  if (!manager.game.external) return;
+  const gameId = manager.game.id;
+  if (!ui.nexusAccount?.configured) {
+    await loadNexusAccount();
+    if (manager.game.id !== gameId) return;
+    if (!ui.nexusAccount?.configured) { openDialog('nexus-account'); return; }
+  }
+  ui.moonTransfer = { phase: 'downloading', name, received: 0, total: null };
+  let installed;
+  try { installed = await gameTask(() => desktop.moonDownloadMod(Number(modId), fileId, layout)); }
+  finally { ui.moonTransfer = null; await loadGameStatus(); }
+  if (installed && manager.game.id === gameId) { navigate('library'); notify('Mod downloaded and installed.'); }
+}
+
+async function downloadNexusCard(modId) {
+  if (ui.gameBusy || ui.nexusCardPending) return;
+  const gameId = manager.game.id;
+  ui.nexusCardPending = String(modId);
+  render();
+  try {
+    const mod = await desktop.moonDetails(Number(modId));
+    if (manager.game.id !== gameId) return;
+    const mainFiles = mod.files.filter(file => file.categoryId === 1);
+    const missing = mod.requirements.some(ref => ref.modId !== null && !(ref.modId === 9 && ui.gameStatus?.canLaunchModded) && !ui.moonMods.some(entry => entry.id === String(ref.modId) && entry.enabled));
+    ui.nexusDetail = { modId: Number(modId), mod, loading: false };
+    if (mainFiles.length !== 1 || mainFiles[0].extension !== 'zip' || missing || ui.gameStatus?.loaderName === 'MSML' ||
+        (!ui.gameStatus?.canLaunchModded && !ui.moonMods.some(entry => entry.id === 'loader'))) {
+      openDialog('nexus-mod', String(modId));
+      return;
+    }
+    await downloadNexusMod(modId, mainFiles[0].fileId, 'bepinex', mod.name);
+  } finally { ui.nexusCardPending = null; render(); }
+}
+
 async function changeNexusMod(id, enabled, remove = false) {
   try { await gameTask(() => desktop.moonChangeMod(id, enabled, remove, true)); }
   finally { await loadGameStatus(); }
@@ -1430,6 +1465,7 @@ async function handleAction(action, id) {
       ui.nexusAccountError = '';
       closeDialog(); render(); notify('Nexus disconnected.'); break;
     case 'nexus-details': await showNexusDetails(id); break;
+    case 'nexus-card-download': await downloadNexusCard(id); break;
     case 'nexus-download-page': await desktop.moonModPage(Number(id), Number(dialog.querySelector('#nexus-file')?.value)); break;
     case 'moon-install-loader':
       navigate('settings');
@@ -1450,12 +1486,7 @@ async function handleAction(action, id) {
     case 'nexus-download': {
       const fileId = Number(dialog.querySelector('#nexus-file')?.value);
       const layout = dialog.querySelector('#nexus-layout')?.value ?? 'bepinex';
-      const gameId = manager.game.id;
-      ui.moonTransfer = { phase: 'downloading', name: ui.nexusDetail?.mod?.name, received: 0, total: null };
-      let installed;
-      try { installed = await gameTask(() => desktop.moonDownloadMod(Number(id), fileId, layout)); }
-      finally { ui.moonTransfer = null; await loadGameStatus(); }
-      if (installed && manager.game.id === gameId) { navigate('library'); notify('Mod downloaded and installed.'); }
+      await downloadNexusMod(id, fileId, layout, ui.nexusDetail?.mod?.name);
       break;
     }
     case 'nexus-remove-request': {
