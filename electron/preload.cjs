@@ -54,6 +54,8 @@ contextBridge.exposeInMainWorld('modRelayDesktop', {
   nexusDisconnect: () => ipcRenderer.invoke('modrelay:moon-nexus-disconnect'),
   nexusKeyPage: () => ipcRenderer.invoke('modrelay:moon-nexus-key-page'),
   nexusBrowserState: () => ipcRenderer.invoke('modrelay:moon-nexus-browser-state'),
+  nexusShowBeta: (modId, fileId) => ipcRenderer.invoke('modrelay:moon-show-nexus-beta', modId, fileId),
+  nexusExternalDownload: (modId, fileId) => ipcRenderer.invoke('modrelay:moon-external-nexus-download', modId, fileId),
   nexusEnableLinks: () => ipcRenderer.invoke('modrelay:moon-enable-nexus-links'),
   nexusReopenDownload: (modId, fileId) => ipcRenderer.invoke('modrelay:moon-reopen-nexus-download', modId, fileId),
   nexusCancelDownload: (modId, fileId) => ipcRenderer.invoke('modrelay:moon-cancel-nexus-download', modId, fileId),

@@ -1485,6 +1485,10 @@ async function handleAction(action, id) {
     case 'moon-setup': openDialog('moon-setup'); break;
     case 'nexus-account': await loadNexusAccount(); openDialog('nexus-account'); break;
     case 'nexus-key-page': await desktop.nexusKeyPage(); break;
+    case 'nexus-beta-show': await desktop.nexusShowBeta(ui.nexusBrowser.modId, ui.nexusBrowser.fileId); break;
+    case 'nexus-beta-external':
+      ui.nexusBrowser = await desktop.nexusExternalDownload(ui.nexusBrowser.modId, ui.nexusBrowser.fileId);
+      render(); if (ui.nexusBrowser.phase === 'handler-required') openDialog('nexus-handler'); break;
     case 'nexus-handler-dialog': openDialog('nexus-handler'); break;
     case 'nexus-enable-links':
       ui.nexusBrowser = await desktop.nexusEnableLinks();
