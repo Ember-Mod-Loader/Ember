@@ -73,15 +73,17 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
     } finally { removeWaiting(item.request); draining = false; void drainApprovals(); }
   }
   async function receiveNxm(value) {
+    let queued = false;
     try {
       const approval = parseNexusLink(value, now());
       const request = waiting.get(requestKey(approval.modId, approval.fileId));
       if (!request) throw new Error('Start this Moon Sweepers download in Ember first, then approve it on Nexus. Keep Ember open while approving.');
       if (request.receiving) return false;
       request.receiving = true;
+      queued = true;
       return await new Promise((resolve, reject) => { approvals.push({ request, approval, resolve, reject }); void drainApprovals(); });
     } catch (error) {
-      if (browserState.phase !== 'error') publishBrowser({ phase: 'error', message: error.message });
+      if (!queued) publishBrowser({ phase: 'error', message: error.message });
       throw error;
     }
   }

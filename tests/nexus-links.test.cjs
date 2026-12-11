@@ -88,6 +88,8 @@ test('Nexus free download does not replace another mod manager until the user ch
 test('Nexus callbacks cannot install unsolicited files and each requested approval is used once', async t => {
   const f = await fixture(t);
   await assert.rejects(f.actions.receiveNxm(link()), /Start this Moon Sweepers download/);
+  await assert.rejects(f.actions.receiveNxm(link()), /Start this Moon Sweepers download/);
+  assert.equal(f.events.filter(event => event.name === 'modrelay:moon-nexus-browser' && event.value.phase === 'error').length, 2);
   await f.invoke('moon-download-mod', 10, 30, 'bepinex');
   await assert.rejects(f.actions.receiveNxm(link(11)), /Start this Moon Sweepers download/);
   await f.actions.receiveNxm(link());
