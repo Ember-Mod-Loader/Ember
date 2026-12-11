@@ -8,7 +8,7 @@ const { downloadNexusArchive } = require('./nexus-download.cjs');
 const { parseNexusLink, nexusManagerPage } = require('./nexus-links.cjs');
 
 function registerMoonActions({ directory, handle, dialog, shell, getWindow, support = createMoonSweepersSupport(), now = Date.now,
-  nexus = createNexusClient(), createStore = createMoonPackageStore, account, transfer = downloadNexusArchive, nexusProtocol, betaBrowser }) {
+  nexus = createNexusClient(), createStore = createMoonPackageStore, account, transfer = downloadNexusArchive, nexusProtocol }) {
   const settingsFile = path.join(directory, 'moon-sweepers.json');
   let busy = false;
   let pendingUntil = 0;
@@ -26,21 +26,12 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
   }
   function removeWaiting(request) {
     clearTimeout(request.timer);
-    betaBrowser?.cancel(request.modId, request.fileId);
     waiting.delete(requestKey(request.modId, request.fileId));
   }
   async function openBrowser(request, enable = false) {
     if (request.public.manual) {
       await shell.openExternal(nexusPage(request.modId, request.fileId));
       return publishBrowser({ ...request.public, phase: 'manual-required' });
-    }
-    if (betaBrowser && !request.external) {
-      request.public.auto = true;
-      betaBrowser.start(request.public, {
-        onStatus: state => publishBrowser({ ...request.public, ...state }),
-        onApproval: value => receiveNxm(value),
-      });
-      return browserState;
     }
     const protocol = nexusProtocol?.status();
     if (!protocol?.available) throw new Error('Install the test client to receive approved Nexus downloads, or import a ZIP downloaded from Nexus.');
@@ -142,14 +133,6 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
 
   handle('moon-status', status);
   handle('moon-nexus-browser-state', () => browserState);
-  handle('moon-show-nexus-beta', (modId, fileId) => betaBrowser?.show(nexusId(modId), nexusId(fileId)) ?? false);
-  handle('moon-external-nexus-download', (modId, fileId) => {
-    const request = waiting.get(requestKey(nexusId(modId), nexusId(fileId)));
-    if (!request || request.receiving) throw new Error('Start the Nexus download again.');
-    betaBrowser?.cancel(request.modId, request.fileId);
-    request.external = true; request.public.auto = false;
-    return openBrowser(request);
-  });
   handle('moon-enable-nexus-links', async () => {
     const request = waiting.get(requestKey(browserState.modId, browserState.fileId));
     if (!request) throw new Error('Start the Nexus download again.');

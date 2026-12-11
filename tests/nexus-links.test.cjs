@@ -33,7 +33,7 @@ test('Nexus protocol association is explicit and portable builds do not register
   assert.equal(registrations.length, 1);
 });
 
-async function fixture(t, previousHandler = '', automatic = false) {
+async function fixture(t, previousHandler = '') {
   const directory = await temporaryDirectory(t);
   const handlers = new Map();
   const opened = [];
@@ -42,13 +42,11 @@ async function fixture(t, previousHandler = '', automatic = false) {
   const archives = [];
   let owned = false;
   let enabled = 0;
-  let automaticCallbacks;
   const actions = registerMoonActions({ directory, handle: (name, callback) => handlers.set(name, callback), dialog: {},
     getWindow: () => ({ webContents: { isDestroyed: () => false, send: (name, value) => events.push({ name, value }) } }),
     shell: { openExternal: async url => { opened.push(url); } },
     support: { getStatus: async () => ({ gameDir: directory, canLaunchModded: true }), getRunningStatus: async () => ({ running: false }) },
     nexusProtocol: { status: () => ({ available: true, owned, previousHandler }), enable: () => { enabled++; owned = true; return true; } },
-    betaBrowser: automatic ? { start: (_request, callbacks) => { automaticCallbacks = callbacks; callbacks.onStatus({ phase: 'auto-waiting', message: 'Starting free download…' }); }, cancel() {}, show: () => true } : undefined,
     nexus: { details: async modId => ({ name: `Mod ${modId}`, requirements: [], files: [{ fileId: 30, extension: 'zip', size: 7, version: '2.5' }] }), verifyFile: async () => {} },
     account: { isBusy: () => false, downloadLinks: async (modId, fileId, _direct, approval) => {
       if (!approval) { const error = new Error('Approve on Nexus'); error.code = 'NEXUS_BROWSER_REQUIRED'; throw error; }
@@ -58,7 +56,7 @@ async function fixture(t, previousHandler = '', automatic = false) {
     transfer: async options => { archives.push(options.target); await writeFile(options.target, 'archive'); },
     createStore: () => ({ list: async () => [], importArchive: async (_file, mod) => { installed.push(mod.id); } }),
   });
-  return { actions, opened, events, installed, archives, enabled: () => enabled, automaticCallbacks: () => automaticCallbacks,
+  return { actions, opened, events, installed, archives, enabled: () => enabled,
     invoke: (name, ...args) => handlers.get(name)(...args) };
 }
 
@@ -73,15 +71,6 @@ test('Nexus free download opens approval page, accepts matching handoff and inst
   assert.equal(f.invoke('moon-nexus-browser-state').phase, 'complete');
   assert.equal(JSON.stringify(f.events).includes('test-site-approval'), false);
   await assert.rejects(readFile(f.archives[0]), /ENOENT/);
-});
-
-test('beta automatic free downloads return approval internally without opening an external browser or changing defaults', async t => {
-  const f = await fixture(t, 'Vortex', true);
-  const start = await f.invoke('moon-download-mod', 10, 30, 'bepinex');
-  assert.equal(start.state.phase, 'auto-waiting'); assert.equal(start.state.auto, true);
-  assert.equal(f.enabled(), 0); assert.deepEqual(f.opened, []);
-  await f.automaticCallbacks().onApproval(link());
-  assert.deepEqual(f.installed, ['10']);
 });
 
 test('Nexus free download does not replace another mod manager until the user chooses Ember', async t => {

@@ -10,7 +10,6 @@ const { registerGameActions } = require('./game-actions.cjs');
 const { registerMoonActions } = require('./moon-actions.cjs');
 const { createNexusAccount } = require('./nexus-account.cjs');
 const { createNexusProtocolClient } = require('./nexus-links.cjs');
-const { createBetaNexusBrowser } = require('./nexus-browser.cjs');
 const { createDownloadHistory } = require('./download-history.cjs');
 const { createSharingClient } = require('./sharing.cjs');
 const { createClientUpdates } = require('./client-updates.cjs');
@@ -40,7 +39,6 @@ let gameWorkBusy = () => false;
 const RELEASES_URL = 'https://github.com/Ember-Mod-Loader/Ember/releases/latest';
 const nexusTestBuild = /-nexus\./.test(app.getVersion());
 let moonNexusActions;
-let betaNexusBrowser;
 const nexusLaunchInbox = [];
 function receiveNexusArguments(args) {
   for (const value of args.filter(value => typeof value === 'string' && /^nxm:/i.test(value))) {
@@ -222,7 +220,6 @@ function createWindow() {
   window.once('ready-to-show', () => window.show());
   window.on('close', event => quitCoordinator?.requestWindowClose(event));
   window.on('closed', () => {
-    betaNexusBrowser?.dispose();
     diagnostics?.log('window-closed', { updating: installingClient, coordinated: quitCoordinator?.canClose() === true });
     window = null;
   });
@@ -263,11 +260,9 @@ if (!app.requestSingleInstanceLock()) {
     const gameActions = registerGameActions({
       directory: app.getPath('userData'), cache, history, handle, dialog, shell, getWindow: () => window,
     });
-    betaNexusBrowser = nexusTestBuild ? createBetaNexusBrowser({ BrowserWindow }) : undefined;
     const moonActions = registerMoonActions({
       directory: app.getPath('userData'), handle, dialog, shell, getWindow: () => window,
       account: createNexusAccount({ directory: app.getPath('userData'), safeStorage }),
-      betaBrowser: betaNexusBrowser,
       nexusProtocol: createNexusProtocolClient({ app, appPath: process.defaultApp ? path.resolve(__dirname, '..') : undefined,
         portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR || process.env.PORTABLE_EXECUTABLE_FILE) }),
     });

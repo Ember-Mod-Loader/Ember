@@ -15,9 +15,6 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
 
   function browserWaiting() {
     const state = ui.nexusBrowser;
-    if (state?.auto && ['auto-queued', 'auto-waiting', 'auto-attention'].includes(state.phase)) {
-      return `<section class="settings-panel nexus-browser-wait" role="status"><h2>${state.phase === 'auto-attention' ? 'Nexus needs your attention' : 'Starting download'} · ${esc(state.name)}</h2><p class="muted">${esc(state.message || 'Ember is handling the free download…')}${state.seconds ? ` (${state.seconds}s)` : ''}</p><div class="game-actions">${button('Show Nexus window', 'diagonal', 'nexus-beta-show')}${button('Use website instead', null, 'nexus-beta-external')}${button('Cancel', null, 'nexus-browser-cancel')}</div></section>`;
-    }
     if (!state || !['waiting', 'handler-required', 'manual-required'].includes(state.phase)) return '';
     return `<section class="settings-panel nexus-browser-wait" role="status"><h2>${state.manual ? 'Download' : 'Approve'} ${esc(state.name)} on Nexus</h2><p class="muted">${state.manual ? 'The author has disabled mod manager downloads for this file. Download its ZIP on Nexus, then import it here.' : 'Choose <strong>Mod Manager Download</strong>, then <strong>Slow download</strong>, and allow your browser to open Ember. Keep Ember open; the download and installation will continue here.'}</p><div class="game-actions">${state.phase === 'handler-required' ? button('Connect download links', 'download', 'nexus-handler-dialog') : button('Open Nexus', 'diagonal', 'nexus-browser-open')}${button('Import a ZIP instead', 'file', 'nexus-browser-import')}${button('Cancel', null, 'nexus-browser-cancel')}</div></section>`;
   }
@@ -37,7 +34,7 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
       <form id="dialog-form" class="dialog-form" autocomplete="off">
         <label for="nexus-api-key">${account?.configured ? 'Replace API key' : 'Personal API key'}<input id="nexus-api-key" class="field" name="nexusApiKey" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="2048" required data-initial-focus></label>
         <p class="muted">Your key is encrypted with Windows protection and saved only on this laptop.</p>
-        <p class="muted">This beta can handle the free-download buttons and timer in its own Nexus window. Sign in there once if asked. Site checks may need your input.</p>
+        <p class="muted">Premium enables direct downloads. Free accounts approve each download on Nexus, then Ember downloads and installs it.</p>
         <p class="form-error" role="alert" hidden></p>
         <div class="nexus-account-links">${button('Find my API key', 'diagonal', 'nexus-key-page')}${account?.configured ? button('Disconnect', null, 'nexus-disconnect') : ''}</div>
         <div class="dialog-footer">${button('Cancel', null, 'close-dialog')}<button type="submit" class="button primary">${account?.configured ? 'Save new key' : 'Connect account'}</button></div>

@@ -6,11 +6,9 @@ Use **Connect Nexus** in the catalog or **Settings → Nexus Mods** to enter you
 
 Each catalog card has a **Download** button. With one main ZIP file and requirements already installed, it starts the download flow. Packages with multiple files or unmet requirements open their file and requirements view first. Mod titles still open details, and installed packages keep their Installed button.
 
-Premium accounts download directly. For free accounts, this beta opens the selected file in an isolated Nexus window, clicks the visible **Mod Manager Download → Slow download** controls, and waits through the free-download timer. Ember receives the approval inside that window, checks the connected account, downloads and verifies the archive, installs it and clears staging. This path does not change the Windows download handler.
+Premium accounts download directly. For free accounts, Ember opens the selected file's Nexus approval page. Choose **Mod Manager Download → Slow download**, then allow your browser to open Ember. Ember receives the approval, checks the connected account, downloads and verifies the archive, installs it and clears staging. Keep Ember open while approving the file. Approvals expire, so start the download again if you leave the page for a long time.
 
-Sign in to Nexus in that window once, using the same account connected to Ember. Your Nexus website session stays in a separate browser partition. Ember does not read passwords, insert API keys into the website, solve site challenges, or skip the timer. If Nexus asks for a site check, the window opens for you to complete it. **Show Nexus window** brings it back; **Use website instead** switches to the normal browser handoff if a page does not work in the beta.
-
-The external browser fallback registers Nexus download links when no other handler exists. If another mod manager already handles them, Ember asks before changing that Windows default. This test build accepts Moon Sweepers links only. Portable builds can use the internal window without registering a handler; the external fallback needs an installed client or manual ZIP import. When an author disables mod manager downloads, use the ZIP import option instead. Keep Ember open while approving the file. Approvals expire, so start the download again if you leave the page for a long time.
+Ember registers Nexus download links when no other handler exists. If another mod manager already handles them, Ember asks before changing that Windows default. This test build accepts Moon Sweepers links only. Portable builds use manual ZIP imports because their executable may be extracted to a temporary path. When an author disables mod manager downloads, use the ZIP import option instead.
 
 The test app is named **Ember Nexus Test**. Its installation and app preferences are separate from Ember, and it does not install stable client updates. Moon Sweepers mod files are shared in the game's folder, so close the game and other mod managers before changing them.
 
@@ -18,8 +16,8 @@ The test app is named **Ember Nexus Test**. Its installation and app preferences
 
 1. Open Ember Nexus Test and select **Moon Sweepers**.
 2. Choose **Set up BepInEx → Install BepInEx**. Ember downloads and verifies the official 6.0.0-be.791 IL2CPP x64 build required by the patcher.
-3. Connect your Nexus account, then choose **Get patcher → Download and install**. Free accounts use the beta's Nexus window. Sign in there once if asked, and complete any site check. Ember handles the ordinary free-download controls afterward.
-4. Keep Ember open while the five-second timer runs. If the embedded page needs help, choose **Show Nexus window** or **Use website instead**. The website fallback may ask which app should handle Nexus links; review the prompt before changing another mod manager's default.
+3. Connect your Nexus account, then choose **Get patcher → Download and install**. Free accounts approve the download on Nexus before it returns to Ember.
+4. If Windows asks which app should handle Nexus links, choose Ember. When another mod manager is already registered, review Ember's prompt before changing that default.
 5. Browse for mods, install their listed requirements, and use the **Download** buttons. **Installed mods** contains controls to disable or remove each imported mod. To update one, open **Files** and download the new version.
 6. Choose **Launch modded**. The first launch generates interop libraries and downloads Unity reference libraries, which can take longer than a normal start.
 
