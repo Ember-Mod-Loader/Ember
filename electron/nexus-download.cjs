@@ -5,7 +5,9 @@ const { pipeline } = require('node:stream/promises');
 function downloadUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error('Nexus returned an invalid download address.'); }
-  if (url.protocol !== 'https:' || url.port || url.username || url.password || !url.hostname.endsWith('.nexusmods.com')) throw new Error('Nexus returned an unexpected download address.');
+  // Nexus uses both domains for API-issued links and CDN redirects.
+  const trustedHost = ['nexusmods.com', 'nexus-cdn.com'].some(domain => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || !trustedHost) throw new Error('Nexus returned an unexpected download address.');
   return url;
 }
 
