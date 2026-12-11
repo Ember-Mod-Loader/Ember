@@ -573,3 +573,5 @@ body:has(#startup:not([hidden])) { overflow: hidden; }
   .nexus-installed-row { flex-wrap: wrap; }
   .nexus-installed-row .installed-actions { margin-left: auto; }
 }
+.nexus-account-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.nexus-notice > div { display: flex; gap: 10px; flex-wrap: wrap; }

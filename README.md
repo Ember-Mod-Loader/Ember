@@ -31,7 +31,7 @@ Windows builds are currently unsigned. Checksums are included with each release.
 
 Ember finds supported games in your Steam libraries. If a game isn't found, choose its folder in **Settings**.
 
-For Moon Sweepers, the [Nexus test build](docs/nexus-testing.md) browses the game's catalog, sets up the required BepInEx build, and manages imported ZIPs. Download archives on Nexus and import them from the mod's file page in Ember. Existing compatible MSML setups can also be launched. Moon Sweepers uses one mod setup in the game folder. The Nexus integration is awaiting application registration before public release.
+For Moon Sweepers, the [Nexus test build](docs/nexus-testing.md) browses the game's catalog, sets up the required BepInEx build, and manages mods in the game folder. Connect your Nexus account for permitted direct downloads, or import ZIPs downloaded on Nexus. Keys are encrypted locally with Windows protection. Existing compatible MSML setups can also be launched. The Nexus integration is awaiting application registration before public release.
 
 ## Features
 

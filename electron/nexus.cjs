@@ -1,7 +1,7 @@
 const ENDPOINT = 'https://api.nexusmods.com/v2/graphql';
 const GAME_ID = 10774;
 const PAGE_SIZE = 24;
-const FIELDS = 'modId gameId name summary version downloads author status adultContent thumbnailUrl updatedAt modCategory { name }';
+const FIELDS = 'modId gameId name summary version downloads author status adultContent directDownloadEnabled thumbnailUrl updatedAt modCategory { name }';
 
 function nexusId(value) {
   const id = Number(value);
@@ -26,7 +26,7 @@ function normalize(mod) {
     name: String(mod.name ?? '').slice(0, 200), author: String(mod.author ?? '').slice(0, 150),
     description: String(mod.summary ?? '').slice(0, 2000), version: String(mod.version ?? '').slice(0, 100),
     downloads: Number.isSafeInteger(mod.downloads) && mod.downloads >= 0 ? mod.downloads : 0,
-    icon: image, updatedAt: mod.updatedAt, nsfw: mod.adultContent === true,
+    icon: image, updatedAt: mod.updatedAt, nsfw: mod.adultContent === true, directDownloadEnabled: mod.directDownloadEnabled === true,
     categories: mod.modCategory?.name ? [{ id: mod.modCategory.name, name: mod.modCategory.name }] : [] };
 }
 

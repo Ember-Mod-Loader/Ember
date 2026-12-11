@@ -183,3 +183,25 @@ test('Moon Nexus changes protect the patcher and cannot edit a running game', as
   await assert.rejects(handlers.get('moon-change-mod')('10', false, false, true), /Close Moon Sweepers/);
   assert.equal(calls.length, 1);
 });
+
+test('Moon direct downloads use backend credentials, verify before deployment and clean up their archive', async t => {
+  const directory = await temporaryDirectory(t);
+  const handlers = new Map();
+  const calls = [];
+  let archive;
+  let deny = false;
+  registerMoonActions({ directory, handle: (name, callback) => handlers.set(name, callback), getWindow: () => undefined, shell: {},
+    dialog: { showOpenDialog: async () => { throw new Error('Direct downloads must not open a file picker.'); } },
+    support: { getStatus: async () => ({ gameDir: directory, canLaunchModded: true }), getRunningStatus: async () => ({ running: false }) },
+    nexus: { details: async () => ({ name: 'Example', requirements: [], files: [{ fileId: 30, extension: 'zip', size: 7, version: '2.5' }] }), verifyFile: async () => { calls.push('verified'); } },
+    account: { downloadLinks: async (...args) => { calls.push(args); if (deny) throw new Error('Nexus permission required'); return ['https://cf-files.nexusmods.com/mod.zip?key=secret-test-token']; } },
+    transfer: async options => { archive = options.target; await writeFile(archive, 'archive'); calls.push('downloaded'); },
+    createStore: () => ({ list: async () => [], importArchive: async (file, info) => { assert.equal(await readFile(file, 'utf8'), 'archive'); assert.equal(info.version, '2.5'); calls.push('installed'); } }),
+  });
+  assert.equal(await handlers.get('moon-download-mod')(10, 30, 'bepinex'), true);
+  assert.deepEqual(calls, [[10, 30, false], 'downloaded', 'verified', 'installed']);
+  await assert.rejects(readFile(archive), /ENOENT/);
+  deny = true;
+  await assert.rejects(handlers.get('moon-download-mod')(10, 30, 'bepinex'), /Nexus permission required/);
+  assert.equal(calls.filter(call => call === 'installed').length, 1);
+});

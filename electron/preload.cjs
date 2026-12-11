@@ -49,10 +49,20 @@ contextBridge.exposeInMainWorld('modRelayDesktop', {
   moonStatus: () => ipcRenderer.invoke('modrelay:moon-status'),
   moonCatalog: options => ipcRenderer.invoke('modrelay:moon-nexus-catalog', options),
   moonDetails: modId => ipcRenderer.invoke('modrelay:moon-nexus-details', modId),
+  nexusAccount: () => ipcRenderer.invoke('modrelay:moon-nexus-account'),
+  nexusConnect: key => ipcRenderer.invoke('modrelay:moon-nexus-connect', key),
+  nexusDisconnect: () => ipcRenderer.invoke('modrelay:moon-nexus-disconnect'),
+  nexusKeyPage: () => ipcRenderer.invoke('modrelay:moon-nexus-key-page'),
   moonModPage: (modId, fileId) => ipcRenderer.invoke('modrelay:moon-nexus-page', modId, fileId),
   moonInstalled: () => ipcRenderer.invoke('modrelay:moon-installed'),
   moonSetupLoader: () => ipcRenderer.invoke('modrelay:moon-setup-loader'),
   moonImportMod: (modId, fileId, layout) => ipcRenderer.invoke('modrelay:moon-import-mod', modId, fileId, layout),
+  moonDownloadMod: (modId, fileId, layout) => ipcRenderer.invoke('modrelay:moon-download-mod', modId, fileId, layout),
+  onMoonTransfer: callback => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('modrelay:moon-transfer', listener);
+    return () => ipcRenderer.removeListener('modrelay:moon-transfer', listener);
+  },
   moonChangeMod: (id, enabled, remove, includeDependents) => ipcRenderer.invoke('modrelay:moon-change-mod', id, enabled, remove, includeDependents),
   onMoonProgress: callback => {
     const listener = (_event, progress) => callback(progress);

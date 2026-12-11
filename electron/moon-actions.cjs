@@ -1,12 +1,13 @@
 const { randomUUID } = require('node:crypto');
-const { readFile, rename, rm, writeFile } = require('node:fs/promises');
+const { lstat, mkdir, readFile, rename, rm, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const { createMoonSweepersSupport } = require('./moon-sweepers.cjs');
 const { createNexusClient, nexusId, nexusPage } = require('./nexus.cjs');
 const { createMoonPackageStore, digest } = require('./moon-packages.cjs');
+const { downloadNexusArchive } = require('./nexus-download.cjs');
 
 function registerMoonActions({ directory, handle, dialog, shell, getWindow, support = createMoonSweepersSupport(), now = Date.now,
-  nexus = createNexusClient(), createStore = createMoonPackageStore }) {
+  nexus = createNexusClient(), createStore = createMoonPackageStore, account, transfer = downloadNexusArchive }) {
   const settingsFile = path.join(directory, 'moon-sweepers.json');
   let busy = false;
   let pendingUntil = 0;
@@ -56,6 +57,16 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
   }
 
   handle('moon-status', status);
+  handle('moon-nexus-account', () => account?.status() ?? { configured: false });
+  handle('moon-nexus-connect', key => {
+    if (!account) throw new Error('Nexus account connections are unavailable in this build.');
+    return account.connect(key);
+  });
+  handle('moon-nexus-disconnect', () => {
+    if (busy) throw new Error('Wait for Moon Sweepers downloads to finish.');
+    return account?.disconnect() ?? { configured: false };
+  });
+  handle('moon-nexus-key-page', () => shell.openExternal('https://www.nexusmods.com/users/myaccount?tab=api'));
   handle('moon-nexus-catalog', options => nexus.catalog(options));
   handle('moon-nexus-details', modId => nexus.details(nexusId(modId)));
   handle('moon-nexus-page', (modId, fileId) => shell.openExternal(nexusPage(modId, fileId)));
@@ -74,7 +85,7 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
     });
     return status();
   }));
-  handle('moon-import-mod', (modId, fileId, layout) => action(async () => {
+  async function installMod(modId, fileId, layout, download = false) {
     const found = await editable();
     modId = nexusId(modId); fileId = nexusId(fileId);
     if (!['bepinex', 'msml'].includes(layout)) throw new Error('Choose the mod’s loader.');
@@ -88,19 +99,43 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
     const requirements = mod.requirements.filter(ref => ref.modId !== null && ref.modId !== 9).map(ref => String(ref.modId));
     const missing = mod.requirements.filter(ref => ref.modId !== null && !(ref.modId === 9 && found.canLaunchModded) && !installed.some(mod => mod.id === String(ref.modId) && mod.enabled));
     if (missing.length) throw new Error(`Install and enable these requirements first: ${missing.map(ref => ref.name).join(', ')}.`);
-    const selected = await dialog.showOpenDialog(getWindow(), { title: `Import ${mod.name}`, properties: ['openFile'],
-      filters: [{ name: 'Nexus mod archive', extensions: ['zip'] }] });
-    if (selected.canceled) return false;
-    const filename = selected.filePaths[0];
-    const metadata = await require('node:fs/promises').lstat(filename);
+    let filename;
+    let downloaded = false;
+    const report = progress => {
+      const window = getWindow();
+      if (window?.webContents && !window.webContents.isDestroyed()) window.webContents.send('modrelay:moon-transfer', { ...progress, name: mod.name });
+    };
+    try {
+    if (download) {
+      if (!account) throw new Error('Connect your Nexus account in Settings first.');
+      const urls = await account.downloadLinks(modId, fileId, mod.directDownloadEnabled === true);
+      const staging = path.join(directory, 'nexus-staging');
+      await mkdir(staging, { recursive: true });
+      filename = path.join(staging, `download-${randomUUID()}.zip`);
+      downloaded = true;
+      report({ phase: 'downloading', received: 0, total: file.size });
+      await transfer({ urls, target: filename, size: file.size, report: progress => report({ ...progress, phase: 'downloading' }) });
+    } else {
+      const selected = await dialog.showOpenDialog(getWindow(), { title: `Import ${mod.name}`, properties: ['openFile'],
+        filters: [{ name: 'Nexus mod archive', extensions: ['zip'] }] });
+      if (selected.canceled) return false;
+      filename = selected.filePaths[0];
+    }
+    const metadata = await lstat(filename);
     if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size !== file.size || metadata.size > 1024 ** 3) throw new Error('Choose the original archive for the selected Nexus file version.');
     await nexus.verifyFile(await digest(filename, 'md5'), modId, fileId);
     // Recheck after the native picker and network request, before any game files change.
     await editable();
+    if (downloaded) report({ phase: 'installing', received: file.size, total: file.size });
     await store(found.gameDir).importArchive(filename, { id: String(modId), name: mod.name, author: mod.author, version: file.version,
       fileId, layout, icon: mod.icon, requirements });
     return true;
-  }));
+    } finally {
+      if (downloaded) { await rm(filename, { force: true }).catch(() => {}); report({ phase: 'idle' }); }
+    }
+  }
+  handle('moon-import-mod', (modId, fileId, layout) => action(() => installMod(modId, fileId, layout)));
+  handle('moon-download-mod', (modId, fileId, layout) => action(() => installMod(modId, fileId, layout, true)));
   handle('moon-change-mod', (id, enabled, remove, includeDependents) => action(async () => {
     if (typeof id !== 'string' || !/^[1-9][0-9]{0,9}$/.test(id) || typeof enabled !== 'boolean' ||
       typeof remove !== 'boolean' || typeof includeDependents !== 'boolean') throw new Error('Choose an installed Nexus mod.');
@@ -142,7 +177,7 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
     if (error) throw new Error('Could not open the Moon Sweepers mod folder.');
   });
   handle('open-moon-source', kind => shell.openExternal(support.externalUrl(kind)));
-  return { isBusy: () => busy || pendingUntil > now() };
+  return { isBusy: () => busy || pendingUntil > now() || account?.isBusy() === true };
 }
 
 module.exports = { registerMoonActions };

@@ -255,6 +255,7 @@ function heading(kicker, title, subtitle, actions = '') {
 }
 
 function renderPage() {
+  if (manager.game.external && ui.moonTransfer) return nexusViews.transfer();
   if (manager.game.external && ui.page === 'library') return nexusViews.library(searchField);
   switch (ui.page) {
     case 'browse': return browsePage();
@@ -622,6 +623,7 @@ function finishDownload(context, error, profile) {
 function settingsPage() {
   const settings = manager.state.settings;
   return `${heading('WORKSPACE', 'Settings', 'Manage your game setup and app preferences.')}
+    ${manager.game.external ? nexusViews.accountPanel() : ''}
     ${nativeLaunchSupported() ? gameSetupPanel() : ''}
     <section class="settings-panel"><h2>Preferences</h2>
       <div class="settings-row"><div><strong>Wallpaper</strong><p>${esc(WALLPAPERS.find(item => item.id === settings.wallpaper)?.name)} · Choose Ember’s background.</p></div>${button('Wallpapers', null, 'wallpapers')}</div>
@@ -692,6 +694,7 @@ function renderDialog() {
   dialog.classList.toggle('dependency-dialog', ['toggle-dependencies', 'remove-dependencies'].includes(type));
   dialog.classList.toggle('wallpaper-dialog', type === 'wallpapers');
   switch (type) {
+    case 'nexus-account': dialog.innerHTML = nexusViews.accountDialog(); break;
     case 'moon-setup': dialog.innerHTML = nexusViews.setup(); break;
     case 'nexus-mod': dialog.innerHTML = nexusViews.details(); break;
     case 'profile-updates': {
@@ -944,6 +947,12 @@ async function loadMoonInstalled(gameId = manager.game.id) {
   }
 }
 
+async function loadNexusAccount() {
+  if (!desktop?.nexusAccount) return;
+  try { ui.nexusAccount = await desktop.nexusAccount(); ui.nexusAccountError = ''; }
+  catch (error) { ui.nexusAccountError = errorMessage(error); }
+}
+
 async function showNexusDetails(modId) {
   const request = { modId: Number(modId), loading: true };
   ui.nexusDetail = request;
@@ -970,7 +979,10 @@ async function loadGameStatus() {
   }
   if (gameId !== manager.game.id || request !== gameStatusRequestNumber) return;
   ui.gameStatus = status;
-  if (manager.game.external && !ui.gameBusy) await loadMoonInstalled(gameId);
+  if (manager.game.external && !ui.gameBusy) {
+    const results = await Promise.allSettled([loadMoonInstalled(gameId), loadNexusAccount()]);
+    for (const result of results) if (result.status === 'rejected') ui.moonError = errorMessage(result.reason);
+  }
   if (gameId !== manager.game.id || request !== gameStatusRequestNumber) return;
   updateLaunchControls();
   if (nativeLaunchSupported() && (ui.page === 'settings' || manager.game.external)) render();
@@ -1411,6 +1423,12 @@ async function handleAction(action, id) {
     case 'moon-open-mods': await desktop.openMoonMods(); break;
     case 'moon-refresh': await loadGameStatus(); break;
     case 'moon-setup': openDialog('moon-setup'); break;
+    case 'nexus-account': await loadNexusAccount(); openDialog('nexus-account'); break;
+    case 'nexus-key-page': await desktop.nexusKeyPage(); break;
+    case 'nexus-disconnect':
+      ui.nexusAccount = await desktop.nexusDisconnect();
+      ui.nexusAccountError = '';
+      closeDialog(); render(); notify('Nexus disconnected.'); break;
     case 'nexus-details': await showNexusDetails(id); break;
     case 'nexus-download-page': await desktop.moonModPage(Number(id), Number(dialog.querySelector('#nexus-file')?.value)); break;
     case 'moon-install-loader':
@@ -1427,6 +1445,17 @@ async function handleAction(action, id) {
       const imported = await gameTask(() => desktop.moonImportMod(Number(id), fileId, layout));
       await loadGameStatus();
       if (imported && manager.game.id === gameId) { navigate('library'); notify('Mod imported.'); }
+      break;
+    }
+    case 'nexus-download': {
+      const fileId = Number(dialog.querySelector('#nexus-file')?.value);
+      const layout = dialog.querySelector('#nexus-layout')?.value ?? 'bepinex';
+      const gameId = manager.game.id;
+      ui.moonTransfer = { phase: 'downloading', name: ui.nexusDetail?.mod?.name, received: 0, total: null };
+      let installed;
+      try { installed = await gameTask(() => desktop.moonDownloadMod(Number(id), fileId, layout)); }
+      finally { ui.moonTransfer = null; await loadGameStatus(); }
+      if (installed && manager.game.id === gameId) { navigate('library'); notify('Mod downloaded and installed.'); }
       break;
     }
     case 'nexus-remove-request': {
@@ -1766,6 +1795,23 @@ document.addEventListener('submit', async event => {
   const data = new FormData(form);
   try {
     const { type, id } = ui.dialog;
+    if (type === 'nexus-account') {
+      const requestDialog = ui.dialog;
+      const field = form.elements.namedItem('nexusApiKey');
+      const key = data.get('nexusApiKey');
+      field.value = '';
+      data.delete('nexusApiKey');
+      submit.disabled = true;
+      field.disabled = true;
+      submit.textContent = 'Connecting…';
+      try {
+        ui.nexusAccount = await desktop.nexusConnect(key);
+        ui.nexusAccountError = '';
+        if (ui.dialog === requestDialog) closeDialog();
+        render(); notify('Nexus account connected.');
+      } finally { field.disabled = false; }
+      return;
+    }
     if (type === 'codes') {
       const reward = manager.redeemCode(data.get('rewardCode'));
       openDialog('code-reward', reward);
@@ -2043,6 +2089,15 @@ function updateWindowState(state) {
 desktop?.onWindowState?.(updateWindowState);
 desktop?.windowState?.().then(updateWindowState);
 desktop?.onDownloadProgress?.(updateDownloadRecord);
+desktop?.onMoonTransfer?.(progress => {
+  if (!ui.moonTransfer || progress.phase === 'idle') return;
+  const changedPhase = ui.moonTransfer.phase !== progress.phase;
+  ui.moonTransfer = progress;
+  if (changedPhase || !document.querySelector('#nexus-transfer-progress')) { render(); return; }
+  const percent = progress.total ? Math.min(100, Math.round(progress.received / progress.total * 100)) : null;
+  const bar = document.querySelector('#nexus-transfer-progress');
+  if (percent !== null) { bar.max = 100; bar.value = percent; document.querySelector('#nexus-transfer-label').textContent = `${percent}%`; }
+});
 desktop?.onMoonProgress?.(progress => {
   if (!ui.moonProgress) return;
   ui.moonProgress = progress;

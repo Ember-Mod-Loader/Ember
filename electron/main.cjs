@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, session, shell } = require('electron');
 const { randomUUID } = require('node:crypto');
 const { mkdirSync, existsSync } = require('node:fs');
 const { rename, rm, writeFile } = require('node:fs/promises');
@@ -8,6 +8,7 @@ const { fetchCatalog, fetchPackage, fetchPackageUpdate, fetchPackageVersion, fet
 const { createPackageCache } = require('./packages.cjs');
 const { registerGameActions } = require('./game-actions.cjs');
 const { registerMoonActions } = require('./moon-actions.cjs');
+const { createNexusAccount } = require('./nexus-account.cjs');
 const { createDownloadHistory } = require('./download-history.cjs');
 const { createSharingClient } = require('./sharing.cjs');
 const { createClientUpdates } = require('./client-updates.cjs');
@@ -249,6 +250,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     const moonActions = registerMoonActions({
       directory: app.getPath('userData'), handle, dialog, shell, getWindow: () => window,
+      account: createNexusAccount({ directory: app.getPath('userData'), safeStorage }),
     });
     gameWorkBusy = () => gameActions.isBusy() || moonActions.isBusy();
     let presenceLease = null;

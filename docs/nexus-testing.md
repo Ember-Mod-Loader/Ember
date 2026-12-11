@@ -2,6 +2,10 @@
 
 This build adds the Moon Sweepers Nexus catalog, BepInEx setup, verified ZIP imports, and controls for installed mods. Thunderstore remains the source for the other supported games.
 
+The second test build adds **Connect Nexus** in the catalog and **Settings → Nexus Mods**. Enter your personal API key there, on your own device. Windows encrypts the saved key, and Disconnect removes it. Account checks return only your display name and download entitlement to the UI.
+
+Connected Premium accounts get a **Download and install** button on supported ZIP files. Ember downloads the selected archive, verifies it with Nexus, installs it and clears the temporary download. Free accounts still use the website download and archive import flow, except for mods Nexus explicitly allows to download directly. A personal API key does not upgrade an account's download permissions.
+
 The test app is named **Ember Nexus Test**. Its installation and app preferences are separate from Ember, and it does not install stable client updates. Moon Sweepers mod files are shared in the game's folder, so close the game and other mod managers before changing them.
 
 ## Try it
@@ -19,14 +23,14 @@ The setup supports BepInEx plugins and patchers in ZIP archives, including wrapp
 
 ## Nexus registration
 
-Nexus requires developers of public applications to contact support with a testing build. This integration uses the documented public GraphQL API and never asks for a personal API key. Downloads continue through the Nexus website; it does not bypass free-account download authorization.
+Nexus requires developers of public applications to contact support with a testing build. This integration uses the documented public GraphQL API for browsing and the authenticated REST API for account validation and permitted downloads. Personal keys are accepted only by the local test app. The build does not bypass free-account download authorization, publish a shared key, or send keys to an Ember server.
 
 Before a public release, contact **support@nexusmods.com** with:
 
 - Application: **Ember** — an open-source Windows mod manager.
 - Source: https://github.com/Ember-Mod-Loader/Ember
 - Website: https://embermods.org/
-- Scope: Moon Sweepers only; paginated catalog search, categories, current file metadata, requirements, and checksum verification for user-selected archives.
+- Scope: Moon Sweepers only; paginated catalog search, categories, current file metadata, requirements, checksum verification, local account connection and account-authorized downloads.
 - API identification: `Application-Name: Ember`, with the current build in `Application-Version`.
 - A copy of the test installer and `public/art/ember-flame.png` for the app logo.
 - A request to register Ember and enable the appropriate download/SSO integration. Direct downloads must follow Nexus account requirements.
