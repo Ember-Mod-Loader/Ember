@@ -12,7 +12,11 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
   let pendingUntil = 0;
   const stores = new Map();
   function store(gameDir) {
-    if (!stores.has(gameDir)) stores.set(gameDir, createStore({ gameDir, temporaryRoot: path.join(directory, 'nexus-staging') }));
+    if (!stores.has(gameDir)) stores.set(gameDir, createStore({ gameDir, temporaryRoot: path.join(directory, 'nexus-staging'),
+      assertEditable: async () => {
+        const state = withPending(await support.getRunningStatus());
+        if (state?.running || state?.launchPending) throw new Error('Close Moon Sweepers before changing its mods.');
+      } }));
     return stores.get(gameDir);
   }
   async function editable() {

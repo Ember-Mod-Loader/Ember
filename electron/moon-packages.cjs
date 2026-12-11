@@ -92,7 +92,7 @@ function mappedPath(relative, id, layout) {
   return `${layout === 'msml' ? 'Mods' : 'BepInEx/plugins'}/Ember-Nexus-${id}/${relative}`;
 }
 
-function createMoonPackageStore({ gameDir, temporaryRoot, fetch: fetchFile = globalThis.fetch }) {
+function createMoonPackageStore({ gameDir, temporaryRoot, fetch: fetchFile = globalThis.fetch, assertEditable = async () => {} }) {
   const managed = path.join(gameDir, '.ember-nexus');
   const stateFile = path.join(managed, 'state.json');
   const journalFile = path.join(managed, 'transaction.json');
@@ -162,6 +162,7 @@ function createMoonPackageStore({ gameDir, temporaryRoot, fetch: fetchFile = glo
     const state = await json(stateFile);
     if (state) validateState(state);
     if (state?.transaction !== journal.transaction) {
+      await assertEditable();
       const seen = new Set();
       for (const file of journal.files) {
         allowed(file.path, true);
@@ -183,6 +184,7 @@ function createMoonPackageStore({ gameDir, temporaryRoot, fetch: fetchFile = glo
   }
 
   async function commit(old, next) {
+    await assertEditable();
     const before = desired(old);
     const after = desired(next);
     const files = [];
@@ -200,6 +202,7 @@ function createMoonPackageStore({ gameDir, temporaryRoot, fetch: fetchFile = glo
     }
     next.transaction = randomUUID();
     validateState(next);
+    await assertEditable();
     await atomic(journalFile, JSON.stringify({ transaction: next.transaction, files }));
     try {
       for (const file of files) await replace(file.path, file.after);

@@ -98,3 +98,14 @@ test('Moon verifies BepInEx downloads before installing any files', async t => {
   await assert.rejects(store.installLoader(), /verified official build/);
   await assert.rejects(access(path.join(f.gameDir, 'winhttp.dll')), /ENOENT/);
 });
+
+test('Moon rechecks game state before committing a staged mod to disk', async t => {
+  const f = await fixture(t);
+  const zip = path.join(f.root, 'running.zip');
+  await writeFile(zip, zipFixture([{ name: 'BepInEx/plugins/10.dll', content: 'plugin' }]));
+  const store = createMoonPackageStore({ gameDir: f.gameDir, temporaryRoot: path.join(f.root, 'stage'),
+    assertEditable: async () => { throw new Error('Close Moon Sweepers before changing its mods.'); } });
+  await assert.rejects(store.importArchive(zip, { id: '10', name: 'Example', version: '1', requirements: [] }), /Close Moon Sweepers/);
+  await assert.rejects(access(f.file('10')), /ENOENT/);
+  assert.deepEqual(await store.list(), []);
+});

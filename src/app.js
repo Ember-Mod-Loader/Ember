@@ -241,7 +241,7 @@ function render() {
 function focusSelector(element) {
   if (!element) return null;
   if (element.id) return `#${CSS.escape(element.id)}`;
-  const attribute = ['data-action', 'data-toggle-mod'].find(name => element.hasAttribute(name));
+  const attribute = ['data-action', 'data-toggle-mod', 'data-moon-toggle'].find(name => element.hasAttribute(name));
   if (!attribute) return null;
   const id = element.getAttribute('data-id');
   return `[${attribute}="${CSS.escape(element.getAttribute(attribute))}"]${id === null ? '' : `[data-id="${CSS.escape(id)}"]`}`;
