@@ -4,7 +4,7 @@
 
 # Ember
 
-A Windows mod manager for Lethal Company, R.E.P.O., PEAK, MIMESIS, and Content Warning, powered by Thunderstore. The Moon Sweepers test build adds Nexus browsing, BepInEx setup, and mod archive imports.
+A Windows mod manager for Lethal Company, R.E.P.O., PEAK, MIMESIS, Content Warning, and Moon Sweepers.
 
 [![Latest release](https://img.shields.io/github/v/release/Ember-Mod-Loader/Ember?style=flat-square&label=latest&color=ff6a00)](https://github.com/Ember-Mod-Loader/Ember/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-20232a?style=flat-square)](LICENSE)
@@ -31,11 +31,12 @@ Windows builds are currently unsigned. Checksums are included with each release.
 
 Ember finds supported games in your Steam libraries. If a game isn't found, choose its folder in **Settings**.
 
-For Moon Sweepers, the [Nexus test build](docs/nexus-testing.md) browses the game's catalog, sets up the required BepInEx build, and manages mods in the game folder. Connect your Nexus account for permitted direct downloads, or import ZIPs downloaded on Nexus. Keys are encrypted locally with Windows protection. Existing compatible MSML setups can also be launched. The Nexus integration is awaiting application registration before public release.
+Ember uses Thunderstore for the first five games and Nexus Mods for Moon Sweepers. The [Moon Sweepers guide](docs/nexus-testing.md) covers BepInEx setup, downloads, and ZIP imports. Moon Sweepers mods are managed in the game's folder; existing compatible MSML setups can also be launched.
 
 ## Features
 
 - Browse Thunderstore by search, category, downloads, or recent updates.
+- Browse Moon Sweepers on Nexus Mods, set up BepInEx, and manage installed mods.
 - See package tags and deprecated labels, with an option to include deprecated mods in searches.
 - Install mods and their required packages together.
 - Enable, disable, update, and remove individual mods, with prompts for affected dependencies.
@@ -45,7 +46,7 @@ For Moon Sweepers, the [Nexus test build](docs/nexus-testing.md) browses the gam
 - Choose a wallpaper that stays selected across profiles and games.
 - Redeem Ember codes in **Settings → Codes**.
 
-No account is required. Profiles, preferences, and downloaded packages are stored on your device. The online indicator shows active app sessions; see [Privacy](PRIVACY.md) for details.
+No Ember account is required. Nexus downloads use your Nexus account, with its API key encrypted on your device. Profiles, preferences, and downloaded packages stay on your device. The online indicator shows active app sessions; see [Privacy](PRIVACY.md) for details.
 
 ## Getting started
 
@@ -54,6 +55,8 @@ No account is required. Profiles, preferences, and downloaded packages are store
 3. Select **Launch modded** and complete game setup if prompted.
 
 Use the arrow beside the launch button to switch between modded and vanilla. Your profile stays intact.
+
+For Moon Sweepers, start with **Set up BepInEx**, then install the patcher and the mods you want. See the [setup guide](docs/nexus-testing.md) for the Nexus download flow.
 
 <details>
 <summary><strong>Game setup</strong></summary>
@@ -136,4 +139,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development and release instructions,
 
 [License](LICENSE) · [Privacy](PRIVACY.md) · [Third-party notices](THIRD-PARTY-NOTICES.md) · [Contributing](CONTRIBUTING.md)
 
-Ember is an independent project, not affiliated with Thunderstore, Steam, or the game developers. Game artwork, mod branding, and third-party libraries retain their respective ownership and licenses.
+Ember is an independent project, not affiliated with Thunderstore, Nexus Mods, Steam, or the game developers. Game artwork, mod branding, and third-party libraries retain their respective ownership and licenses.

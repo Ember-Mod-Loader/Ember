@@ -13,7 +13,7 @@ function createNexusAccount({ directory, safeStorage, fetch: fetchApi = globalTh
     if (!(await safeStorage?.isAsyncEncryptionAvailable())) throw new Error('Windows could not secure your Nexus key. Try signing in to Windows again.');
   }
   function validKey(value) {
-    if (typeof value !== 'string' || value.trim().length < 20 || value.trim().length > 2048 || /[^\x21-\x7e]/.test(value.trim())) throw new Error('Enter your Nexus personal API key.');
+    if (typeof value !== 'string' || value.trim().length < 20 || value.trim().length > 2048 || /[^\x21-\x7e]/.test(value.trim())) throw new Error('Enter your Nexus API key.');
     return value.trim();
   }
   async function readKey() {

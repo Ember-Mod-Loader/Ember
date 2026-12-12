@@ -1,7 +1,10 @@
-# Ember 0.6.17
+# Ember 0.6.18
 
-- Added Content Warning with Thunderstore browsing, mod installation and updates, profiles, sharing, Steam discovery, and modded or vanilla launch.
-- Added experimental Moon Sweepers support. Ember finds its Steam installation and launches an existing compatible MSML or BepInEx 6 IL2CPP setup. The game page links to loader instructions and Nexus Mods and opens the installed mods folder.
+- Browse the Moon Sweepers Nexus catalog with search, categories, and Download buttons.
+- Set up the required BepInEx build and install the Moon Sweepers patcher from Ember.
+- Connect your Nexus account with an API key encrypted on your device. Premium accounts download directly; free accounts approve the download in their browser, then Ember downloads, verifies, and installs it.
+- Import Nexus ZIPs and update, enable, disable, or remove individual Moon Sweepers mods.
+- Fixed downloads that were rejected because Nexus used its separate CDN domain.
 
 Installed clients receive this update through **Settings → Update client** or the automatic startup check. Existing profiles and preferences are preserved.
 

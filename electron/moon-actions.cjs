@@ -34,7 +34,7 @@ function registerMoonActions({ directory, handle, dialog, shell, getWindow, supp
       return publishBrowser({ ...request.public, phase: 'manual-required' });
     }
     const protocol = nexusProtocol?.status();
-    if (!protocol?.available) throw new Error('Install the test client to receive approved Nexus downloads, or import a ZIP downloaded from Nexus.');
+    if (!protocol?.available) throw new Error('Install Ember to receive approved Nexus downloads, or import a ZIP downloaded from Nexus.');
     if (!protocol.owned) {
       if (protocol.previousHandler && !enable) return publishBrowser({ ...request.public, phase: 'handler-required', previousHandler: protocol.previousHandler.slice(0, 120) });
       nexusProtocol.enable();

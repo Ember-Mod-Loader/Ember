@@ -58,7 +58,7 @@ test('Nexus account errors never expose submitted keys and a failed replacement 
   f.rejected(true);
   await assert.rejects(f.account.connect('replacement-test-key-1234567890'), error => error.message.includes('Nexus rejected') && !error.message.includes(TEST_KEY));
   assert.deepEqual(await readFile(path.join(f.directory, 'nexus-account.bin')), before);
-  await assert.rejects(f.account.connect(TEST_KEY + '\r\nheader: value'), /personal API key/);
+  await assert.rejects(f.account.connect(TEST_KEY + '\r\nheader: value'), /Nexus API key/);
 });
 
 test('Nexus direct download checks the current account entitlement and is fixed to Moon Sweepers', async t => {

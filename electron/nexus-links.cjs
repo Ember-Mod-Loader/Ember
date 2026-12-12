@@ -30,7 +30,7 @@ function createNexusProtocolClient({ app, executable = process.execPath, appPath
       previousHandler: app.getApplicationNameForProtocol('nxm://moonsweepers/') || '' };
   }
   function enable() {
-    if (portable) throw new Error('Use the installed test app to receive Nexus links, or import a downloaded archive.');
+    if (portable) throw new Error('Use the installed Ember app to receive Nexus links, or import a downloaded archive.');
     if (!app.setAsDefaultProtocolClient('nxm', executable, args)) throw new Error('Windows could not set Ember as the Nexus download handler.');
     return true;
   }

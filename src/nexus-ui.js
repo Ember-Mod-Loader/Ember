@@ -20,19 +20,19 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
   }
 
   function handlerDialog() {
-    return `${dialogHeader('Use Ember for Nexus downloads?')}<div class="dialog-form"><p>Nexus approvals use download links that Windows sends to your chosen mod manager.</p><p>Your current handler is <strong>${esc(ui.nexusBrowser?.previousHandler || 'another app')}</strong>. Choosing Ember changes that default for all Nexus games. This test build accepts Moon Sweepers only.</p></div><div class="dialog-footer">${button('Cancel', null, 'close-dialog')}${button('Use Ember', 'check', 'nexus-enable-links', { style: 'primary' })}</div>`;
+    return `${dialogHeader('Use Ember for Nexus downloads?')}<div class="dialog-form"><p>Nexus approvals use download links that Windows sends to your chosen mod manager.</p><p>Your current handler is <strong>${esc(ui.nexusBrowser?.previousHandler || 'another app')}</strong>. Choosing Ember changes that default for all Nexus games. Ember currently accepts Moon Sweepers links only.</p></div><div class="dialog-footer">${button('Cancel', null, 'close-dialog')}${button('Use Ember', 'check', 'nexus-enable-links', { style: 'primary' })}</div>`;
   }
 
   function accountPanel() {
     const account = ui.nexusAccount;
-    return `<section class="settings-panel"><h2>Nexus Mods</h2><div class="settings-row"><div><strong>${account?.configured ? esc(account.name || 'Connected') : 'Connect your Nexus account'}</strong><p>${ui.nexusAccountError ? esc(ui.nexusAccountError) : account?.configured ? account.premium ? 'Premium · Direct downloads available' : 'Free account · Downloads start on Nexus' : 'Use your personal API key with this test build.'}</p></div>${button(account?.configured ? 'Manage connection' : 'Connect Nexus', 'users', 'nexus-account')}</div></section>`;
+    return `<section class="settings-panel"><h2>Nexus Mods</h2><div class="settings-row"><div><strong>${account?.configured ? esc(account.name || 'Connected') : 'Connect your Nexus account'}</strong><p>${ui.nexusAccountError ? esc(ui.nexusAccountError) : account?.configured ? account.premium ? 'Premium · Direct downloads available' : 'Free account · Downloads start on Nexus' : 'Connect with your Nexus API key.'}</p></div>${button(account?.configured ? 'Manage connection' : 'Connect Nexus', 'users', 'nexus-account')}</div></section>`;
   }
 
   function accountDialog() {
     const account = ui.nexusAccount;
-    return `${dialogHeader('Nexus account', account?.configured ? `${account.name} · ${account.premium ? 'Premium' : 'Free account'}` : 'Connect your personal API key')}
+    return `${dialogHeader('Nexus account', account?.configured ? `${account.name} · ${account.premium ? 'Premium' : 'Free account'}` : 'Connect your Nexus API key')}
       <form id="dialog-form" class="dialog-form" autocomplete="off">
-        <label for="nexus-api-key">${account?.configured ? 'Replace API key' : 'Personal API key'}<input id="nexus-api-key" class="field" name="nexusApiKey" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="2048" required data-initial-focus></label>
+        <label for="nexus-api-key">${account?.configured ? 'Replace API key' : 'Nexus API key'}<input id="nexus-api-key" class="field" name="nexusApiKey" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="2048" required data-initial-focus></label>
         <p class="muted">Your key is encrypted with Windows protection and saved only on this laptop.</p>
         <p class="muted">Premium enables direct downloads. Free accounts approve each download on Nexus, then Ember downloads and installs it.</p>
         <p class="form-error" role="alert" hidden></p>
@@ -67,7 +67,7 @@ export function createNexusViews({ esc, icon, button, iconButton, modArt, modLab
     return `${dialogHeader('Moon Sweepers setup', 'BepInEx 6 IL2CPP + MoonSweepers Patcher')}
       <div class="dialog-form nexus-setup-steps">
         <section><h3>1. Install BepInEx</h3><p>Ember installs the official build required by the patcher.</p>${button(loader ? 'BepInEx installed' : 'Install BepInEx', loader ? 'check' : 'download', 'moon-install-loader', { disabled: loader || ui.gameBusy || !ui.gameStatus?.gameDir || ui.gameStatus?.running || ui.gameStatus?.launchPending, style: 'primary' })}</section>
-        <section><h3>2. Add the patcher</h3><p>Download the patcher from Nexus, then use “Import archive” on its file page in Ember.</p>${button(ready ? 'View patcher' : 'Get patcher', 'package', 'nexus-details', { id: '9', disabled: !loader })}</section>
+        <section><h3>2. Add the patcher</h3><p>Open the patcher and choose “Download and install”, or import its ZIP from Nexus.</p>${button(ready ? 'View patcher' : 'Get patcher', 'package', 'nexus-details', { id: '9', disabled: !loader })}</section>
         <p class="muted">The first modded launch generates game libraries and can take a little longer. Mods made for MSML need that loader instead.</p>
       </div><div class="dialog-footer">${button('Done', 'check', 'close-dialog')}</div>`;
   }

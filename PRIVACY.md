@@ -1,6 +1,6 @@
 # Privacy
 
-Applies to the Ember 0.6.18 Nexus test build.
+Applies to Ember 0.6.18.
 
 ## On your device
 
@@ -8,11 +8,11 @@ Wallpaper choices and reward unlocks are stored locally and stay available acros
 
 Profiles, favorites, preferences, game setup information, download progress history, and downloaded ZIPs are stored locally. Ember has no account system, behavioral tracking, or app crash-report upload. Game setup reads the local Steam installation information needed to locate Lethal Company, R.E.P.O., PEAK, MIMESIS, Content Warning, and Moon Sweepers. Mods that place files in the game folder have their replaced files backed up locally. Edited mod files are kept as recovery copies during restoration.
 
-Moon Sweepers support reads its installed loader configuration and checks for required local files before launching. The Nexus test build stores its managed mod index, file content, and recovery journal in `.ember-nexus` inside the game folder. It uses separate app preferences in `Ember Nexus Test` under local app data. Imported files are verified locally and are not uploaded.
+Moon Sweepers support reads its installed loader configuration and checks for required local files before launching. Ember stores its managed mod index, file content, and recovery journal in `.ember-nexus` inside the game folder. App preferences are stored in `ModRelay` under Windows roaming app data. Imported files are verified locally and are not uploaded.
 
 Moon Sweepers catalog browsing sends search text, filters, and the game's public identifier to Nexus Mods' public API. Opening a mod requests its public mod/file IDs and requirements. Importing a selected archive sends its MD5 checksum to Nexus for file identification; the archive itself stays on your device. Artwork loads from Nexus's image delivery service. These requests identify Ember and its version, and Nexus receives ordinary connection information such as IP addresses. [Nexus privacy policy](https://help.nexusmods.com/article/20-privacy-policy)
 
-Connecting Nexus in the test build sends your personal API key directly to `api.nexusmods.com` to validate your account. The key is encrypted using Electron's Windows protected storage and saved as `nexus-account.bin` in this test app's data folder. It is not saved in browser storage, profiles, logs or source code, and is never sent to an Ember server. The UI receives only the account's public name and Premium entitlement. Disconnect removes the saved encrypted key. Without Windows encryption, the app refuses to save a key.
+Connecting Nexus sends your Nexus API key directly to `api.nexusmods.com` to validate your account. The key is encrypted using Electron's Windows protected storage and saved as `nexus-account.bin` in Ember's app data folder. Each user supplies their own key; Ember does not include a shared developer key. The key is not saved in browser storage, profiles, logs or source code, and is never sent to an Ember server. The UI receives only the account's public name and Premium entitlement. Disconnect removes the saved encrypted key. Without Windows encryption, the app refuses to save a key.
 
 When you choose a direct Nexus download, Ember rechecks your account permissions and requests a download link for the selected Moon Sweepers mod and file. The API key is sent only to the fixed Nexus API endpoint, not to file servers. Temporary signed download addresses stay in memory and are not saved in logs or exposed to the UI. Downloads connect to Nexus file servers, are checked against their expected size and checksum, and are removed from staging after installation or failure.
 

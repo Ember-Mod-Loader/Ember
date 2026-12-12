@@ -29,7 +29,7 @@ test('Nexus protocol association is explicit and portable builds do not register
   client.enable(); assert.equal(registrations[0][0], 'nxm');
   const portable = createNexusProtocolClient({ app, portable: true });
   assert.equal(portable.status().available, false);
-  assert.throws(() => portable.enable(), /installed test app/);
+  assert.throws(() => portable.enable(), /installed Ember app/);
   assert.equal(registrations.length, 1);
 });
 
