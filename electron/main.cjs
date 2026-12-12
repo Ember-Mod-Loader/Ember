@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, session, shell } = require('electron');
 const { randomUUID } = require('node:crypto');
 const { mkdirSync, existsSync } = require('node:fs');
 const { rename, rm, writeFile } = require('node:fs/promises');
@@ -8,6 +8,8 @@ const { fetchCatalog, fetchPackage, fetchPackageUpdate, fetchPackageVersion, fet
 const { createPackageCache } = require('./packages.cjs');
 const { registerGameActions } = require('./game-actions.cjs');
 const { registerMoonActions } = require('./moon-actions.cjs');
+const { createNexusAccount } = require('./nexus-account.cjs');
+const { createNexusProtocolClient } = require('./nexus-links.cjs');
 const { createDownloadHistory } = require('./download-history.cjs');
 const { createSharingClient } = require('./sharing.cjs');
 const { createClientUpdates } = require('./client-updates.cjs');
@@ -18,7 +20,7 @@ const { acquirePresenceLease } = require('./presence-lease.cjs');
 const { createQuitCoordinator } = require('./quit-coordinator.cjs');
 const { createDiagnostics, errorDetails } = require('./diagnostics.cjs');
 const { MAX_PROFILE_MODS } = require('./profile-limits.json');
-const { emberPresence } = require('../package.json');
+const { emberPresence, emberChannel } = require('../package.json');
 const { assertSupportedGamesClosed } = require('./steam.cjs');
 
 const appScheme = 'modrelay';
@@ -35,9 +37,18 @@ let startupUpdates;
 let rendererBusy = true;
 let gameWorkBusy = () => false;
 const RELEASES_URL = 'https://github.com/Ember-Mod-Loader/Ember/releases/latest';
+const nexusTestBuild = emberChannel === 'nexus-test' || /-nexus\./.test(app.getVersion());
+let moonNexusActions;
+const nexusLaunchInbox = [];
+function receiveNexusArguments(args) {
+  for (const value of args.filter(value => typeof value === 'string' && /^nxm:/i.test(value))) {
+    if (moonNexusActions) void moonNexusActions.receiveNxm(value).catch(() => {});
+    else if (nexusLaunchInbox.length < 8) nexusLaunchInbox.push(value);
+  }
+}
 
 if (!app.commandLine.hasSwitch('user-data-dir')) {
-  const previousData = path.join(app.getPath('appData'), 'ModRelay');
+  const previousData = path.join(app.getPath('appData'), nexusTestBuild ? 'Ember Nexus Test' : 'ModRelay');
   mkdirSync(previousData, { recursive: true });
   app.setPath('userData', previousData);
 }
@@ -76,7 +87,7 @@ async function serveApp(request) {
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self'",
-      "img-src 'self' data: blob: https://ccdn.thunderstore.io https://cdn.thunderstore.io https://gcdn.thunderstore.io",
+      "img-src 'self' data: blob: https://ccdn.thunderstore.io https://cdn.thunderstore.io https://gcdn.thunderstore.io https://staticdelivery.nexusmods.com",
       "font-src 'self' data:",
       "connect-src 'none'",
       "object-src 'none'",
@@ -226,7 +237,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.setAppUserModelId('com.modrelay.desktop');
-  app.on('second-instance', () => {
+  receiveNexusArguments(process.argv);
+  app.on('open-url', (event, value) => { event.preventDefault(); receiveNexusArguments([value]); });
+  app.on('second-instance', (_event, argv) => {
+    receiveNexusArguments(argv);
     if (quitCoordinator?.requestRelaunch()) return;
     if (window?.isMinimized()) window.restore();
     window?.focus();
@@ -248,7 +262,12 @@ if (!app.requestSingleInstanceLock()) {
     });
     const moonActions = registerMoonActions({
       directory: app.getPath('userData'), handle, dialog, shell, getWindow: () => window,
+      account: createNexusAccount({ directory: app.getPath('userData'), safeStorage }),
+      nexusProtocol: createNexusProtocolClient({ app, appPath: process.defaultApp ? path.resolve(__dirname, '..') : undefined,
+        portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR || process.env.PORTABLE_EXECUTABLE_FILE) }),
     });
+    moonNexusActions = moonActions;
+    receiveNexusArguments(nexusLaunchInbox.splice(0));
     gameWorkBusy = () => gameActions.isBusy() || moonActions.isBusy();
     let presenceLease = null;
     try {
@@ -281,7 +300,7 @@ if (!app.requestSingleInstanceLock()) {
     const updateAttempts = createUpdateAttempts(path.join(app.getPath('userData'), 'client-update-attempt.json'), { version: app.getVersion() });
     const clientUpdates = createClientUpdates({
       updater: installed ? require('electron-updater').autoUpdater : undefined,
-      version: app.getVersion(), enabled: installed, portable,
+      version: app.getVersion(), enabled: installed, portable, testing: nexusTestBuild,
       publish: status => {
         if (status.status !== 'installing') {
           installingClient = false;

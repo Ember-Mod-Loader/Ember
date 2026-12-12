@@ -1,6 +1,6 @@
 # Privacy
 
-Applies to Ember 0.6.17.
+Applies to Ember 0.6.18.
 
 ## On your device
 
@@ -8,7 +8,17 @@ Wallpaper choices and reward unlocks are stored locally and stay available acros
 
 Profiles, favorites, preferences, game setup information, download progress history, and downloaded ZIPs are stored locally. Ember has no account system, behavioral tracking, or app crash-report upload. Game setup reads the local Steam installation information needed to locate Lethal Company, R.E.P.O., PEAK, MIMESIS, Content Warning, and Moon Sweepers. Mods that place files in the game folder have their replaced files backed up locally. Edited mod files are kept as recovery copies during restoration.
 
-Moon Sweepers support reads its installed loader configuration and checks for required local files before launching. Opening its mod or loader links uses your browser to visit Nexus Mods or the MSML author's GitHub page. Those sites receive ordinary connection information.
+Moon Sweepers support reads its installed loader configuration and checks for required local files before launching. Ember stores its managed mod index, file content, and recovery journal in `.ember-nexus` inside the game folder. App preferences are stored in `ModRelay` under Windows roaming app data. Imported files are verified locally and are not uploaded.
+
+Moon Sweepers catalog browsing sends search text, filters, and the game's public identifier to Nexus Mods' public API. Opening a mod requests its public mod/file IDs and requirements. Importing a selected archive sends its MD5 checksum to Nexus for file identification; the archive itself stays on your device. Artwork loads from Nexus's image delivery service. These requests identify Ember and its version, and Nexus receives ordinary connection information such as IP addresses. [Nexus privacy policy](https://help.nexusmods.com/article/20-privacy-policy)
+
+Connecting Nexus sends your Nexus API key directly to `api.nexusmods.com` to validate your account. The key is encrypted using Electron's Windows protected storage and saved as `nexus-account.bin` in Ember's app data folder. Each user supplies their own key; Ember does not include a shared developer key. The key is not saved in browser storage, profiles, logs or source code, and is never sent to an Ember server. The UI receives only the account's public name and Premium entitlement. Disconnect removes the saved encrypted key. Without Windows encryption, the app refuses to save a key.
+
+When you choose a direct Nexus download, Ember rechecks your account permissions and requests a download link for the selected Moon Sweepers mod and file. The API key is sent only to the fixed Nexus API endpoint, not to file servers. Temporary signed download addresses stay in memory and are not saved in logs or exposed to the UI. Downloads connect to Nexus file servers, are checked against their expected size and checksum, and are removed from staging after installation or failure.
+
+Free-account downloads can open Nexus's website for approval. Your browser passes a temporary signed approval to Ember through the Windows `nxm` protocol. Ember accepts only a file already requested in its Moon Sweepers catalog and checks the approval against the connected Nexus account. Signed approval keys remain in the main process's memory and are not sent to the UI or stored in logs, profiles, or download history. Waiting requests expire after 15 minutes and are lost when Ember closes. Protocol registration affects the Windows default for Nexus links; when another handler exists, Ember asks before replacing it.
+
+Choosing BepInEx setup downloads a fixed loader build from `builds.bepinex.dev`. On the first game launch, the loader may fetch the game's Unity reference libraries. Opening mod or loader links uses your browser to visit Nexus Mods or the MSML author's GitHub page. Those sites receive ordinary connection information.
 
 Ember stores a temporary random presence-session lease in local app data. It is valid for 120 seconds after its last renewal, allowing quick restarts to reuse a session rather than briefly count twice. Each app process receives new connection ownership. Expired leases are ignored and replaced with a new random session; this is not a stable device identifier.
 

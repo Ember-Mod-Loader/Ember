@@ -133,3 +133,75 @@ test('Moon folder controls can recover when Steam moves a saved installation', a
   await f.invoke('choose-moon-game');
   assert.deepEqual(JSON.parse(await readFile(settings, 'utf8')), { gameDir: f.found.gameDir });
 });
+
+test('Moon Nexus imports revalidate game state, verify the selected archive and save its actual file version', async t => {
+  const directory = await temporaryDirectory(t);
+  const filename = path.join(directory, 'mod.zip');
+  await writeFile(filename, 'archive fixture');
+  const handlers = new Map();
+  const calls = [];
+  const found = { gameDir: directory, loader: 'existing', loaderName: 'BepInEx 6 IL2CPP', canLaunchModded: true };
+  let running = false;
+  let cancel = false;
+  const actions = registerMoonActions({ directory, handle: (name, callback) => handlers.set(name, callback), getWindow: () => ({}), shell: {},
+    support: { getStatus: async () => found, getRunningStatus: async () => ({ running }) },
+    dialog: { showOpenDialog: async () => ({ canceled: cancel, filePaths: [filename] }) },
+    nexus: { details: async modId => ({ modId, name: 'Example', author: 'Author', icon: '', requirements: [{ modId: 9, name: 'Patcher' }], files: [{ fileId: 30, version: '2.5.0', size: 15, extension: 'zip' }] }),
+      verifyFile: async (...args) => { calls.push(['verify', ...args]); } },
+    createStore: () => ({ list: async () => [], importArchive: async (...args) => { calls.push(['import', ...args]); } }),
+  });
+  assert.equal(await handlers.get('moon-import-mod')(10, 30, 'bepinex'), true);
+  assert.equal(calls[0][0], 'verify');
+  assert.match(calls[0][1], /^[a-f0-9]{32}$/);
+  assert.deepEqual(calls[0].slice(2), [10, 30]);
+  assert.equal(calls[1][0], 'import');
+  assert.equal(calls[1][2].version, '2.5.0');
+  assert.equal(actions.isBusy(), false);
+  await assert.rejects(handlers.get('moon-import-mod')(10, 99, 'bepinex'), /ZIP file/);
+  await assert.rejects(handlers.get('moon-import-mod')(10, 30, 'msml'), /needs MSML/);
+  running = true;
+  await assert.rejects(handlers.get('moon-import-mod')(10, 30, 'bepinex'), /Close Moon Sweepers/);
+  running = false; cancel = true;
+  assert.equal(await handlers.get('moon-import-mod')(10, 30, 'bepinex'), false);
+  assert.equal(calls.length, 2);
+});
+
+test('Moon Nexus changes protect the patcher and cannot edit a running game', async t => {
+  const directory = await temporaryDirectory(t);
+  const handlers = new Map();
+  const calls = [];
+  let running = false;
+  registerMoonActions({ directory, handle: (name, callback) => handlers.set(name, callback), getWindow: () => ({}), shell: {}, dialog: {},
+    support: { getStatus: async () => ({ gameDir: directory }), getRunningStatus: async () => ({ running }) },
+    createStore: () => ({ change: async (...args) => { calls.push(args); return true; } }),
+  });
+  await assert.rejects(handlers.get('moon-change-mod')('9', false, true, true), /patcher is required/);
+  await assert.rejects(handlers.get('moon-change-mod')('../invalid', false, true, true), /installed Nexus mod/);
+  assert.equal(await handlers.get('moon-change-mod')('10', false, false, true), true);
+  assert.deepEqual(calls, [['10', false, false, true]]);
+  running = true;
+  await assert.rejects(handlers.get('moon-change-mod')('10', false, false, true), /Close Moon Sweepers/);
+  assert.equal(calls.length, 1);
+});
+
+test('Moon direct downloads use backend credentials, verify before deployment and clean up their archive', async t => {
+  const directory = await temporaryDirectory(t);
+  const handlers = new Map();
+  const calls = [];
+  let archive;
+  let deny = false;
+  registerMoonActions({ directory, handle: (name, callback) => handlers.set(name, callback), getWindow: () => undefined, shell: {},
+    dialog: { showOpenDialog: async () => { throw new Error('Direct downloads must not open a file picker.'); } },
+    support: { getStatus: async () => ({ gameDir: directory, canLaunchModded: true }), getRunningStatus: async () => ({ running: false }) },
+    nexus: { details: async () => ({ name: 'Example', requirements: [], files: [{ fileId: 30, extension: 'zip', size: 7, version: '2.5' }] }), verifyFile: async () => { calls.push('verified'); } },
+    account: { downloadLinks: async (...args) => { calls.push(args); if (deny) throw new Error('Nexus permission required'); return ['https://cf-files.nexusmods.com/mod.zip?key=secret-test-token']; } },
+    transfer: async options => { archive = options.target; await writeFile(archive, 'archive'); calls.push('downloaded'); },
+    createStore: () => ({ list: async () => [], importArchive: async (file, info) => { assert.equal(await readFile(file, 'utf8'), 'archive'); assert.equal(info.version, '2.5'); calls.push('installed'); } }),
+  });
+  assert.equal(await handlers.get('moon-download-mod')(10, 30, 'bepinex'), true);
+  assert.deepEqual(calls, [[10, 30, false, undefined], 'downloaded', 'verified', 'installed']);
+  await assert.rejects(readFile(archive), /ENOENT/);
+  deny = true;
+  await assert.rejects(handlers.get('moon-download-mod')(10, 30, 'bepinex'), /Nexus permission required/);
+  assert.equal(calls.filter(call => call === 'installed').length, 1);
+});

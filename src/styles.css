@@ -546,3 +546,32 @@ body:has(#startup:not([hidden])) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+/* Nexus uses the same catalog and controls as the other game libraries. */
+.nexus-notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 10px 0 20px; color: var(--text-muted, #bbaeaa); font-size: .85rem; }
+.nexus-notice > span { display: inline-flex; align-items: center; gap: 9px; }
+.nexus-library-note { color: var(--text-muted, #bbaeaa); font-size: .85rem; margin: 8px 0 22px; }
+.nexus-installed-row { display: flex; align-items: center; gap: 16px; padding: 20px; border-bottom: 1px solid #ffffff0c; background: #1e1a17b3; }
+.nexus-installed-row:first-child { border-radius: 14px 14px 0 0; }
+.nexus-installed-row:last-child { border-radius: 0 0 14px 14px; }
+.nexus-installed-row .installed-identity { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.nexus-installed-row .installed-identity strong { overflow-wrap: anywhere; }
+.nexus-installed-row .installed-identity small, .nexus-installed-row .muted { color: #baaca1; }
+.nexus-installed-row .installed-actions { display: flex; align-items: center; gap: 12px; }
+.nexus-installed-row .toggle-label { font-size: .8rem; color: #baaca1; }
+.nexus-setup-steps { display: grid; gap: 24px; }
+.nexus-setup-steps section { padding-bottom: 20px; border-bottom: 1px solid #ffffff10; }
+.nexus-setup-steps p { margin: 8px 0 15px; color: #baaca1; line-height: 1.6; }
+.nexus-mod-details { display: grid; gap: 16px; }
+.nexus-mod-heading { display: flex; gap: 15px; align-items: center; }
+.nexus-mod-heading p { margin: 0; line-height: 1.6; color: #d4c7bd; }
+.nexus-requirements { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nexus-requirements li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px; background: #ffffff04; border: 1px solid #ffffff0b; border-radius: 8px; }
+.nexus-requirements small { display: block; color: #baaca1; margin-top: 5px; line-height: 1.5; }
+.nexus-warning { color: #e2b77b; font-size: .85rem; line-height: 1.6; }
+@media (max-width: 700px) {
+  .nexus-notice { flex-wrap: wrap; }
+  .nexus-installed-row { flex-wrap: wrap; }
+  .nexus-installed-row .installed-actions { margin-left: auto; }
+}
+.nexus-account-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.nexus-notice > div { display: flex; gap: 10px; flex-wrap: wrap; }
