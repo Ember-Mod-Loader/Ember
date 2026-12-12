@@ -20,7 +20,7 @@ const { acquirePresenceLease } = require('./presence-lease.cjs');
 const { createQuitCoordinator } = require('./quit-coordinator.cjs');
 const { createDiagnostics, errorDetails } = require('./diagnostics.cjs');
 const { MAX_PROFILE_MODS } = require('./profile-limits.json');
-const { emberPresence } = require('../package.json');
+const { emberPresence, emberChannel } = require('../package.json');
 const { assertSupportedGamesClosed } = require('./steam.cjs');
 
 const appScheme = 'modrelay';
@@ -37,7 +37,7 @@ let startupUpdates;
 let rendererBusy = true;
 let gameWorkBusy = () => false;
 const RELEASES_URL = 'https://github.com/Ember-Mod-Loader/Ember/releases/latest';
-const nexusTestBuild = /-nexus\./.test(app.getVersion());
+const nexusTestBuild = emberChannel === 'nexus-test' || /-nexus\./.test(app.getVersion());
 let moonNexusActions;
 const nexusLaunchInbox = [];
 function receiveNexusArguments(args) {
